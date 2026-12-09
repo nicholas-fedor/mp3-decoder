@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- Update github/codeql-action action to v4.39.6 by @renovate[bot] in [#40](https://github.com/nicholas-fedor/mp3-decoder/pull/40)
 - Update go toolchain directive to v1.27.5 by @renovate[bot] in [#38](https://github.com/nicholas-fedor/mp3-decoder/pull/38)
 - Update step-security/harden-runner action to v2.24.0 by @renovate[bot] in [#36](https://github.com/nicholas-fedor/mp3-decoder/pull/36)
 - Update github/codeql-action action to v4.39.5 by @renovate[bot] in [#34](https://github.com/nicholas-fedor/mp3-decoder/pull/34)
