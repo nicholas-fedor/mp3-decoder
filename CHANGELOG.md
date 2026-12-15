@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- Update nicholas-fedor/govulncheck-action action to v1.1.3 by @renovate[bot] in [#45](https://github.com/nicholas-fedor/mp3-decoder/pull/45)
+- Update github/codeql-action action to v4.39.7 by @renovate[bot] in [#44](https://github.com/nicholas-fedor/mp3-decoder/pull/44)
 - Update peter-evans/create-pull-request action to v8.1.4 by @renovate[bot] in [#42](https://github.com/nicholas-fedor/mp3-decoder/pull/42)
 - Update github/codeql-action action to v4.39.6 by @renovate[bot] in [#40](https://github.com/nicholas-fedor/mp3-decoder/pull/40)
 - Update go toolchain directive to v1.27.5 by @renovate[bot] in [#38](https://github.com/nicholas-fedor/mp3-decoder/pull/38)
