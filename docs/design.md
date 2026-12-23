@@ -559,6 +559,8 @@ The walk also fills the frame index that [Seeking](#seeking) uses. `mp3.OpenStre
 
 A frame that holds a value no encoder writes fails to decode. In Layer III that is a value of its side information, and in Layer I it is the forbidden allocation. It gives silence in its place, as mpg123 fills such a frame with zeros. Every frame then keeps its samples, so `Len`, positions and seeks stay exact after damage.
 
+A whole Layer III frame too small for its side information fails to decode too. Only free format can hold one. Its frames keep the size of the first, though a later one may add a channel or a CRC. mpg123 rejects the header of such a frame and resyncs. Here the frame gives silence, and the bit reservoir keeps the main data before it. A Layer I or Layer II frame too small for its CRC still decodes, with zeros for its audio data. It adds no sound of its own, but the synthesis can carry the end of the frame before it into its output. Its CRC counts as a mismatch.
+
 The hybrid filterbank takes the block of each granule from Layer III: every subband long, with the normal, start or stop window, for long blocks, none for short blocks, and those below where short band 3 starts for mixed blocks.
 
 ### Missing Main Data
@@ -598,7 +600,7 @@ The decoder follows FFmpeg, whose frames past the count still play, so a stream 
 - Its main data may begin up to 511 bytes back in MPEG-1, and 255 bytes back at the lower sampling frequencies.
 - The hybrid filterbank's overlap and the polyphase synthesis carry samples of each granule into the next two.
 
-So decoding starts afresh enough frames earlier to cover both. In Layers I and II only the synthesis reaches back. It carries each set of 32 subband samples into the output of the next 15. A Layer I frame holds 12 sets, so decoding starts 2 frames before the target's frame. A Layer II frame holds 36, so it starts 1 frame before. In Layer III the reservoir sets the count. The first frames must fill the bit reservoir that far even when they are the smallest frames the stream could hold. Those are frames at its lowest bitrate with a CRC and two channels. The frames of the two granules before the target's frame follow. Each stage keeps only this bounded past. The synthesis also sums its values in the same order wherever its ring buffer stands. So from the target's frame on, the state is the one a decode from the start reaches. The frames decoded first may give silence, and their samples are dropped. `frame.Header.Preroll` gives the count from a stream's header, so a player that opens a file partway through, at a byte offset, can start that many frames before the sample it wants too. On a damaged stream, a frame in that span that fails to decode adds no main data to the reservoir, so the frames just after it may decode otherwise than from the start.
+So decoding starts afresh enough frames earlier to cover both. In Layers I and II only the synthesis reaches back. It carries each set of 32 subband samples into the output of the next 15. A Layer I frame holds 12 sets, so decoding starts 2 frames before the target's frame. A Layer II frame holds 36, so it starts 1 frame before. In Layer III the reservoir sets the count. The first frames must fill the bit reservoir that far even when they are the smallest frames the stream could hold. Those are frames at its lowest bitrate with a CRC and two channels. The frames of the two granules before the target's frame follow. Each stage keeps only this bounded past. The synthesis also sums its values in the same order wherever its ring buffer stands. So from the target's frame on, the state is the one a decode from the start reaches. The frames decoded first may give silence, and their samples are dropped. `frame.Header.Preroll` gives the count from a stream's header, so a player that opens a file partway through, at a byte offset, can start that many frames before the sample it wants too. A frame in that span that fails to decode adds no main data to the reservoir, and neither does a free-format frame with no room for any. The frames after it may then decode otherwise than from the start.
 
 | Stream | Smallest frame's main data | Frames for the reservoir | Frames for the filterbanks | Frames decoded first |
 | --- | --- | --- | --- | --- |
@@ -627,7 +629,7 @@ Damage never ends a stream, and `Stats` counts how often decoding carried on pas
 | `Resyncs` | Passes over bytes that are not a frame of the stream | The frames after it, as [Tags and Damage Between Frames](#tags-and-damage-between-frames) describes |
 | `CRCMismatches` | Frames whose CRC does not match | Its samples, decoded all the same |
 | `Underflows` | Frames whose main data begins before the bytes the reservoir holds | Silence, as [Missing Main Data](#missing-main-data) describes |
-| `Undecodable` | Frames that hold a value no encoder writes | Silence |
+| `Undecodable` | Frames that hold a value no encoder writes, or that are too small for their side information | Silence |
 
 The CRC covers the last two bytes of a frame's header and the first bits after the CRC, which each layer's decoder checks, since only it knows how many there are:
 

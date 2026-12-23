@@ -73,8 +73,8 @@ func (s *scanner) countFrames(ctx context.Context) (int64, error) {
 
 // frame moves past the next frame of the stream and returns it.
 //
-// A last frame that the stream ends inside is returned with the bytes it holds, when it holds its
-// side information.
+// A last frame that the stream ends inside is returned with the bytes it holds, when it holds
+// everything before its audio data. A whole frame is returned even when it is too small for that.
 //
 // Parameters:
 //   - ctx: cancels the reading.
@@ -97,16 +97,20 @@ func (s *scanner) frame(ctx context.Context) (frame.Header, []byte, bool, error)
 		head.Bitrate = s.first.Bitrate
 	}
 
-	err = s.source.ensure(ctx, head.Size())
+	size := head.Size()
+
+	err = s.source.ensure(ctx, size)
 	if err != nil {
 		return frame.Header{}, nil, false, err
 	}
 
 	data := s.source.bytes()
 
-	data = data[:min(len(data), head.Size())]
+	data = data[:min(len(data), size)]
 
-	if len(data) < head.DataAt() {
+	// Only a frame cut short ends the stream. A whole one can lack room for what comes before its audio
+	// data too, since every frame of a free-format stream has the size of the first.
+	if len(data) < size && len(data) < head.DataAt() {
 		return frame.Header{}, nil, false, io.EOF
 	}
 

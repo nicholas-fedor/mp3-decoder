@@ -132,6 +132,60 @@ func TestStatsSeek(t *testing.T) {
 	assert.Zero(t, decoder.Stats())
 }
 
+// TestStatsTinyFrames checks that a whole free-format frame too small for its side information or
+// its CRC keeps its place in the stream, and that the frame after it still reaches the main data
+// before it.
+func TestStatsTinyFrames(t *testing.T) {
+	t.Parallel()
+
+	mono := mp3test.Header{Version: mp3test.MPEG2, Layer: mp3test.Layer3, Mode: mp3test.Mono}
+
+	stereo, protected := mono, mono
+	stereo.Mode, protected.Protected = mp3test.Stereo, true
+
+	// Each mono frame of 14 bytes holds 1 byte of main data. The frame after the tiny one reaches back
+	// to the 3 bytes of the frames before it.
+	before := bytes.Repeat(mono.Frame(14), 3)
+	after := mp3test.Place(mono.Frame(14), frame.HeaderSize, mono.SideInfo(&mp3test.SideInfo{MainDataBegin: 3}))
+
+	// headers builds a stream of 7 frames that hold only a header, of which the fourth claims a CRC.
+	headers := func(layer uint32) []byte {
+		head := mp3test.Header{Version: mp3test.MPEG1, Layer: layer}
+		plain := bytes.Repeat(head.Bytes(), 3)
+
+		head.Protected = true
+
+		return slices.Concat(plain, head.Bytes(), plain)
+	}
+
+	// tests holds streams with one frame that is too small. An underflow would mean that the frame
+	// after it had lost the main data before it.
+	tests := []struct {
+		name string
+		data []byte
+		want mp3.Stats
+	}{
+		{"a second channel", slices.Concat(before, stereo.Frame(14), after), mp3.Stats{Frames: 5, Undecodable: 1}},
+		{"a CRC", slices.Concat(before, protected.Frame(14), after), mp3.Stats{Frames: 5, CRCMismatches: 1, Undecodable: 1}},
+		{"a Layer I CRC", headers(mp3test.Layer1), mp3.Stats{Frames: 7, CRCMismatches: 1}},
+		{"a Layer II CRC", headers(mp3test.Layer2), mp3.Stats{Frames: 7, CRCMismatches: 1}},
+		{"the last frame", slices.Concat(before, stereo.Frame(14)), mp3.Stats{Frames: 4, Undecodable: 1}},
+		{"the last frame cut short", slices.Concat(before, stereo.Frame(13)), mp3.Stats{Frames: 3}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			decoder := openFile(t, tt.data)
+			length, _ := decoder.Len()
+
+			assert.Len(t, readAll(t, decoder, 1000), int(length))
+			assert.Equal(t, tt.want, decoder.Stats())
+		})
+	}
+}
+
 // reachingBefore counts the frames from one on whose main data begins before the main data of
 // that one, which the decoder lacks after junk or a join there.
 //

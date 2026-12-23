@@ -60,7 +60,8 @@ type Stats struct {
 	// Underflows is the number of frames whose main data began before the bytes the decoder held,
 	// which give silence.
 	Underflows int64
-	// Undecodable is the number of frames that hold a value no encoder writes, which give silence.
+	// Undecodable is the number of frames that hold a value no encoder writes or are too small for
+	// their side information, which give silence.
 	Undecodable int64
 }
 
@@ -236,6 +237,10 @@ func (d *Decoder) Read(dst [][2]float64) (int, error) {
 // before in MPEG-1 and up to 257 at the lowest bitrate of MPEG-2. An index of where the frames lie
 // finds them. Reading the file fills it, and a seek past the frames indexed walks the frames in
 // between. Seeking to the number of samples [Decoder.Len] gives moves to the end.
+//
+// The frames decoded first can restore too little when one of them fails to decode, or when
+// free-format frames hold no main data. The samples Read gives can then differ from those of a
+// decode from the start.
 //
 // An error from the file or the context can stop a seek partway. [Decoder.Position] then gives the
 // sample it stopped at, and Read goes on from there. The first samples Read gives can differ from
