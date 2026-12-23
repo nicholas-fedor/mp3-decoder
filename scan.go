@@ -30,6 +30,9 @@ type scanner struct {
 	first frame.Header
 	// frames is the number of the next frame.
 	frames int64
+	// resyncing reports whether bytes before the next frame were passed over as damage or junk. It
+	// stays set when a read error stops the search for that frame, so the search can carry on.
+	resyncing bool
 }
 
 // countFrames returns the number of audio frames that a file holds.
@@ -107,11 +110,12 @@ func (s *scanner) findFirst(ctx context.Context) error {
 //   - frame.Header: the frame's header, with the bitrate of a free-format stream.
 //   - []byte: the frame's bytes from its header on, valid until the next call.
 //   - bool: whether bytes before the frame were passed over as damage or junk.
-//   - error: [io.EOF] at the end of the stream, or a read error.
+//   - error: [io.EOF] at the end of the stream, or a read error, after which the next call carries on
+//     from where this one stopped.
 func (s *scanner) frame() (frame.Header, []byte, bool, error) {
 	s.index.add(s.frames, s.source.passed)
 
-	head, resynced, err := s.nextFrame()
+	head, err := s.nextFrame()
 	if err != nil {
 		return frame.Header{}, nil, false, err
 	}
@@ -137,6 +141,10 @@ func (s *scanner) frame() (frame.Header, []byte, bool, error) {
 
 	s.frames++
 
+	resynced := s.resyncing
+
+	s.resyncing = false
+
 	return head, data, resynced, nil
 }
 
@@ -147,32 +155,28 @@ func (s *scanner) frame() (frame.Header, []byte, bool, error) {
 //
 // Returns:
 //   - frame.Header: the frame's header.
-//   - bool: whether a resync passed over bytes before the frame.
 //   - error: [io.EOF] at the end of the stream, or a read error.
-func (s *scanner) nextFrame() (frame.Header, bool, error) {
-	for {
+func (s *scanner) nextFrame() (frame.Header, error) {
+	for !s.resyncing {
 		err := s.source.ensure(frame.HeaderSize)
 		if err != nil {
-			return frame.Header{}, false, err
+			return frame.Header{}, err
 		}
 
 		head, ok := frame.Parse(s.source.bytes())
 		if ok && s.first.SameStream(head) {
-			return head, false, nil
+			return head, nil
 		}
 
 		stepped, err := s.skipTag()
-
-		switch {
-		case err != nil:
-			return frame.Header{}, false, err
-		case !stepped:
-			head, err = s.resync()
-
-			return head, err == nil, err
-		default:
+		if err != nil {
+			return frame.Header{}, err
 		}
+
+		s.resyncing = !stepped
 	}
+
+	return s.resync()
 }
 
 // open moves past the tags at the start of the stream to its first confirmed frame, and past that
@@ -280,7 +284,7 @@ func (s *scanner) seek(ctx context.Context, target int64) error {
 			return err
 		}
 
-		s.frames = from
+		s.frames, s.resyncing = from, false
 	}
 
 	for s.frames < target {
@@ -319,5 +323,7 @@ func (s *scanner) skipTag() (bool, error) {
 		return false, nil
 	}
 
-	return true, s.source.discard(size)
+	s.source.discard(size)
+
+	return true, nil
 }

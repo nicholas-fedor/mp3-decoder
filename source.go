@@ -24,6 +24,8 @@ type source struct {
 	buffer []byte
 	// at is the first unused byte in buffer.
 	at int
+	// skip counts the bytes still to be read and moved past before any others are used.
+	skip int
 	// passed counts the bytes of the stream moved past.
 	passed int64
 	// end is where the stream ends in file.
@@ -55,34 +57,19 @@ func (s *source) consume(count int) {
 	s.passed += int64(count)
 }
 
-// discard moves past a count of bytes, reading past the buffered ones when it must.
+// discard moves past a count of bytes, which may reach beyond the buffered ones.
+//
+// The next read moves past those not buffered yet, so a read error loses none of the count.
 //
 // Parameters:
 //   - count: the bytes to move past.
-//
-// Returns:
-//   - error: a read error other than [io.EOF].
-func (s *source) discard(count int) error {
-	buffered := min(count, len(s.buffer)-s.at)
+func (s *source) discard(count int) {
+	s.skip += count
+
+	buffered := min(s.skip, len(s.buffer)-s.at)
 	s.consume(buffered)
 
-	if buffered == count || s.ended {
-		return nil
-	}
-
-	copied, err := io.CopyN(io.Discard, s.reader, int64(count-buffered))
-
-	s.passed += copied
-
-	switch {
-	case errors.Is(err, io.EOF):
-		s.ended = true
-	case err != nil:
-		return fmt.Errorf("read stream: %w", err)
-	default:
-	}
-
-	return nil
+	s.skip -= buffered
 }
 
 // ensure reads until a count of unused bytes is buffered or the stream ends.
@@ -105,6 +92,9 @@ func (s *source) ensure(count int) error {
 		read, err := s.reader.Read(s.buffer[unused : unused+readSize])
 
 		s.buffer = s.buffer[:unused+read]
+
+		// The bytes read may be ones still to be moved past.
+		s.discard(0)
 
 		switch {
 		case errors.Is(err, io.EOF):
@@ -133,7 +123,7 @@ func (s *source) seek(offset int64) error {
 
 	s.limit = io.LimitedReader{R: s.file, N: s.end - offset}
 	s.reader = &s.limit
-	s.buffer, s.at, s.passed, s.ended = s.buffer[:0], 0, offset, false
+	s.buffer, s.at, s.skip, s.passed, s.ended = s.buffer[:0], 0, 0, offset, false
 
 	return nil
 }

@@ -86,3 +86,41 @@ func TestScannerSeek(t *testing.T) {
 	require.NoError(t, fresh.open(t.Context()))
 	require.ErrorIs(t, fresh.seek(ctx, 3), context.Canceled)
 }
+
+// TestScannerSeekAfterError checks that a seek forgets the junk or the tag in which a read error
+// stopped the scanner.
+func TestScannerSeekAfterError(t *testing.T) {
+	t.Parallel()
+
+	// tests holds what lies between the first two frames and the last. The file fails after its first
+	// 900 bytes, which end inside it.
+	tests := []struct {
+		name    string
+		between []byte
+	}{
+		{"junk", make([]byte, 200)},
+		{"a tag", mp3test.ID3v2{Body: 200}.Bytes()},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			data := slices.Concat(frames(stereoHead, 2), tt.between, frames(stereoHead, 1))
+			file := &failingReader{Reader: bytes.NewReader(data), reads: 900}
+			walker := scanner{source: source{reader: file, file: file, end: int64(len(data))}}
+
+			require.NoError(t, walker.open(t.Context()))
+			require.ErrorIs(t, walker.seek(t.Context(), 3), errSource)
+
+			file.reads = len(data)
+
+			require.NoError(t, walker.seek(t.Context(), 0))
+
+			_, _, resynced, err := walker.frame()
+			require.NoError(t, err)
+			assert.False(t, resynced)
+			assert.Equal(t, int64(417), walker.source.passed)
+		})
+	}
+}
