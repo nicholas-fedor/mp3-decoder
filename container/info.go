@@ -5,6 +5,7 @@ package container
 
 import (
 	"encoding/binary"
+	"math"
 	"slices"
 
 	"github.com/nicholas-fedor/mp3-decoder/frame"
@@ -127,9 +128,9 @@ func ParseInfo(head frame.Header, data []byte) (Info, bool) {
 //
 // Returns:
 //   - int64: the byte offset from the tag's frame.
-//   - bool: false when there is no seek table or size is not positive.
+//   - bool: false when there is no seek table or size is not positive, or when fraction is NaN.
 func (i Info) OffsetAt(fraction float64, size int64) (int64, bool) {
-	if len(i.TOC) != tocSize || size <= 0 {
+	if len(i.TOC) != tocSize || size <= 0 || math.IsNaN(fraction) {
 		return 0, false
 	}
 

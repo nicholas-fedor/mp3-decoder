@@ -4,6 +4,7 @@
 package container
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -142,7 +143,7 @@ func TestInfoSamples(t *testing.T) {
 }
 
 // TestInfoOffsetAt checks interpolation between the seek table's entries, the clamp at either end
-// and the cases without a table or a size.
+// and the cases that have no offset.
 //
 // Offsets may differ by one byte with the rounding of the interpolation.
 func TestInfoOffsetAt(t *testing.T) {
@@ -182,5 +183,8 @@ func TestInfoOffsetAt(t *testing.T) {
 	assert.False(t, ok)
 
 	_, ok = info.OffsetAt(0.5, 0)
+	assert.False(t, ok)
+
+	_, ok = info.OffsetAt(math.NaN(), 25600)
 	assert.False(t, ok)
 }
