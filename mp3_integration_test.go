@@ -56,10 +56,10 @@ func TestReferences(t *testing.T) {
 			t.Run(name+" "+tool, func(t *testing.T) {
 				t.Parallel()
 
-				wave := readReference(t, name+"."+tool+".f32", len(got))
-				require.Len(t, wave.Channels[0], len(got), "samples")
+				want := readReference(t, name+"."+tool+".f32", len(got))
+				require.Len(t, want, len(got), "samples")
 
-				for ch, difference := range unclipped(got, wave) {
+				for ch, difference := range unclipped(got, want) {
 					assert.True(t, difference.Full(), "channel %d: %+v", ch, difference)
 					assert.Less(t, difference.RMS, ceiling, "channel %d RMS", ch)
 				}
@@ -68,27 +68,28 @@ func TestReferences(t *testing.T) {
 	}
 }
 
-// TestFreeFormatLayer2 checks that a free-format Layer II stream takes the allocation table of its
-// bitrate per channel, as its encoder does.
+// TestFreeFormatLayer2 checks that free-format Layer II streams take the allocation table of their
+// sampling frequency at a high and at a low bitrate, as their encoder does.
 //
-// The fixture holds the same tone as one at a fixed 384 kbit/s, which takes the same table of 30
-// subbands, so the two decode alike but for coding noise. Taking the table of 27 subbands, as
-// mpg123 does, differs from it by an RMS of 0.48.
+// The fixtures hold the same tone as one at a fixed 384 kbit/s, so they decode alike but for coding
+// noise, which grows as the bitrate falls. Any other table decodes them to noise.
 func TestFreeFormatLayer2(t *testing.T) {
 	t.Parallel()
 
-	free, fixed := decodeFile(t, "layer2-free.mp2"), decodeFile(t, "layer2-384.mp2")
-	require.Len(t, free, len(fixed))
+	fixed := decodeFile(t, "layer2-384.mp2")
 
-	sum := 0.0
+	for name, ceiling := range map[string]float64{"layer2-free.mp2": 2e-3, "layer2-free-128.mp2": 2e-2} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	for at := range free {
-		for ch := range free[at] {
-			sum += (free[at][ch] - fixed[at][ch]) * (free[at][ch] - fixed[at][ch])
-		}
+			free := decodeFile(t, name)
+			require.Len(t, free, len(fixed))
+
+			for ch, difference := range unclipped(free, fixed) {
+				assert.Less(t, difference.RMS, ceiling, "channel %d RMS", ch)
+			}
+		})
 	}
-
-	assert.Less(t, math.Sqrt(sum/float64(2*len(free))), 2e-3)
 }
 
 // TestGapless checks that each fixture with a LAME tag decodes to exactly the 0.5 s of samples
@@ -226,6 +227,21 @@ func TestReadEnd(t *testing.T) {
 	}
 }
 
+// fixtureNames returns the file name of every stream in testdata, in order.
+func fixtureNames(t *testing.T) []string {
+	t.Helper()
+
+	names, err := filepath.Glob("testdata/*.mp[23]")
+	require.NoError(t, err)
+	require.NotEmpty(t, names)
+
+	for at, name := range names {
+		names[at] = filepath.Base(name)
+	}
+
+	return names
+}
+
 // decodeFile decodes a fixture with reads of 1000 samples.
 func decodeFile(t *testing.T, name string) [][2]float64 {
 	t.Helper()
@@ -262,30 +278,30 @@ func readAll(tb testing.TB, decoder *mp3.Decoder, size int) [][2]float64 {
 	}
 }
 
-// unclipped measures each channel of a reference against the decoded samples, without clipping
+// unclipped measures each channel of the decoded samples against those wanted, without clipping
 // either.
-func unclipped(decoded [][2]float64, wave conformance.Waveform) []conformance.Difference {
-	differences := make([]conformance.Difference, 0, len(wave.Channels))
+func unclipped(decoded, want [][2]float64) [2]conformance.Difference {
+	var differences [2]conformance.Difference
 
-	for ch, want := range wave.Channels {
+	for ch := range differences {
 		var squares, largest float64
 
-		for sample, value := range want {
-			difference := decoded[sample][ch] - value
+		for at := range want {
+			difference := decoded[at][ch] - want[at][ch]
 
 			squares += float64(difference * difference)
 			largest = max(largest, math.Abs(difference))
 		}
 
-		differences = append(differences, conformance.Difference{RMS: math.Sqrt(squares / float64(len(want))), Max: largest})
+		differences[ch] = conformance.Difference{RMS: math.Sqrt(squares / float64(len(want))), Max: largest}
 	}
 
 	return differences
 }
 
 // readReference reads a reference of interleaved 32-bit little-endian floats, with as many
-// channels as fit a stream of a number of samples.
-func readReference(t *testing.T, name string, samples int) conformance.Waveform {
+// channels as fit a stream of a number of samples. A mono reference fills both channels.
+func readReference(t *testing.T, name string, samples int) [][2]float64 {
 	t.Helper()
 
 	data, err := os.ReadFile("testdata/" + name)
@@ -293,15 +309,16 @@ func readReference(t *testing.T, name string, samples int) conformance.Waveform 
 
 	values := len(data) / 4
 	channels := max(values/max(samples, 1), 1)
-	wave := conformance.Waveform{Channels: make([][]float64, channels), Rate: 0}
+	want := make([][2]float64, values/channels)
 
-	for at := range values {
-		value := float64(math.Float32frombits(binary.LittleEndian.Uint32(data[4*at:])))
-
-		wave.Channels[at%channels] = append(wave.Channels[at%channels], value)
+	for at := range want {
+		for ch := range want[at] {
+			bits := binary.LittleEndian.Uint32(data[4*(at*channels+ch%channels):])
+			want[at][ch] = float64(math.Float32frombits(bits))
+		}
 	}
 
-	return wave
+	return want
 }
 
 // TestAllocations checks that reading and seeking allocate nothing once the decoder has started.

@@ -30,7 +30,7 @@ ISO's licence forbids redistributing the conformance bitstreams, so they are nev
 | RFC 3003 | <https://www.rfc-editor.org/rfc/rfc3003.html> | The audio/mpeg media type |
 | RFC 5219 | <https://www.rfc-editor.org/rfc/rfc5219.html> | The Layer III frame as header, side information and main data |
 
-## Decoders
+## Decoders and Encoders
 
 | Name | Source | Licence |
 | --- | --- | --- |
@@ -41,6 +41,7 @@ ISO's licence forbids redistributing the conformance bitstreams, so they are nev
 | minimp3 | <https://github.com/lieff/minimp3> | CC0-1.0 |
 | PDMP3 | <https://github.com/technosaurus/PDMP3> | Public domain |
 | go-mp3 | <https://github.com/hajimehoshi/go-mp3> | Apache-2.0 |
+| TwoLAME | <https://github.com/njh/twolame> | LGPL-2.1-or-later |
 
 ## Implementations of Algorithms
 

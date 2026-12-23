@@ -168,26 +168,30 @@ func (c quantClass) step(factor float64) float64 {
 //
 // Frames at the lower sampling frequencies share one table. An MPEG-1 frame's table follows its
 // bitrate per channel. Below 56 kbit/s it has 8 subbands, or 12 at 32 kHz. Up to 80 kbit/s it
-// has 27. Above that it has 27 at 48 kHz and 30 otherwise.
+// has 27. Above that it has 27 at 48 kHz and 30 otherwise. A free-format frame takes the table of
+// the highest bitrates, whatever its bitrate.
 //
 // Parameters:
-//   - head: the frame's header, with the bitrate of a free-format stream.
+//   - head: the frame's header.
 //
 // Returns:
 //   - allocationTable: the table.
 func allocationFor(head frame.Header) allocationTable {
 	perChannel := head.Bitrate / head.Channels()
+	highest := head.Free || perChannel > mediumUpTo
 
 	switch {
 	case head.Version != frame.MPEG1:
 		return lowerRateAllocation
-	case perChannel < narrowBelow && head.SampleRate == narrowRate:
-		return allocation12
-	case perChannel < narrowBelow:
-		return allocation8
-	case perChannel <= mediumUpTo || head.SampleRate == wideRate:
+	case highest && head.SampleRate == wideRate:
 		return allocation27
-	default:
+	case highest:
 		return allocation30
+	case perChannel >= narrowBelow:
+		return allocation27
+	case head.SampleRate == narrowRate:
+		return allocation12
+	default:
+		return allocation8
 	}
 }

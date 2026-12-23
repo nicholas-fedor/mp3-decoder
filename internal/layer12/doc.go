@@ -5,6 +5,6 @@
 //
 // A [Decoder] reads each frame's bit allocation and scalefactors, then requantizes its samples and
 // passes them to the synthesis filterbank. The two layers share the requantization rule and the
-// scalefactor table. Layer II adds the allocation tables that its bitrate and sampling frequency
-// choose, and the grouping of three samples in one code word.
+// scalefactor table. Layer II adds its allocation tables and the grouping of three samples in one
+// code word.
 package layer12
