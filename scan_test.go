@@ -122,12 +122,12 @@ func TestScannerSeekAfterError(t *testing.T) {
 	}
 }
 
-// TestScannerCanceled checks that opening and a seek stop before their next read once the context is
-// canceled, whatever they are moving past.
+// TestScannerCanceled checks that opening and a seek fail at the read that cancels the context,
+// whatever the read gives.
 func TestScannerCanceled(t *testing.T) {
 	t.Parallel()
 
-	// tests holds bytes that take many reads to move past.
+	// tests holds bytes that take many reads to move past, and frames that one read gives whole.
 	tests := []struct {
 		name string
 		data []byte
@@ -135,6 +135,7 @@ func TestScannerCanceled(t *testing.T) {
 		{"many tags", bytes.Repeat(mp3test.ID3v1(), 1000)},
 		{"one large tag", mp3test.ID3v2{Body: 128000}.Bytes()},
 		{"junk", make([]byte, 128000)},
+		{"frames", frames(stereoHead, 3)},
 	}
 
 	for _, tt := range tests {

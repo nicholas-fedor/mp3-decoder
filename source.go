@@ -79,7 +79,7 @@ func (s *source) discard(count int) {
 // ensure reads until a count of unused bytes is buffered or the stream ends.
 //
 // Parameters:
-//   - ctx: cancels the reading, checked before each read.
+//   - ctx: cancels the reading, checked on every call and after each read.
 //   - count: the bytes wanted.
 //
 // Returns:
@@ -88,45 +88,69 @@ func (s *source) discard(count int) {
 func (s *source) ensure(ctx context.Context, count int) error {
 	empty := 0
 
-	for len(s.buffer)-s.at < count && !s.ended {
+	for {
+		// The check also runs when no read is needed, so a walk over frames already buffered stops too.
 		err := ctx.Err()
 		if err != nil {
 			return fmt.Errorf("read stream: %w", err)
 		}
 
-		unused := copy(s.buffer, s.buffer[s.at:])
-
-		s.buffer, s.at = s.buffer[:unused], 0
-
-		asked := max(count-unused, readSize)
-		if free := cap(s.buffer) - unused; free < asked {
-			s.buffer = append(s.buffer[:cap(s.buffer)], make([]byte, asked-free)...)[:unused]
+		if len(s.bytes()) >= count || s.ended {
+			return nil
 		}
 
-		read, err := s.reader.Read(s.buffer[unused : unused+asked])
-
-		s.buffer = s.buffer[:unused+read]
-
-		// The bytes read may be ones still to be moved past.
-		s.discard(0)
+		read, err := s.fill(count)
 
 		switch {
-		case errors.Is(err, io.EOF):
-			s.ended = true
 		case err != nil:
-			return fmt.Errorf("read stream: %w", err)
-		case read > 0:
+			return err
+		case read > 0 || s.ended:
 			empty = 0
 		default:
 			empty++
+		}
 
-			if empty == maxEmptyReads {
-				return fmt.Errorf("read stream: %w", io.ErrNoProgress)
-			}
+		if empty == maxEmptyReads {
+			return fmt.Errorf("read stream: %w", io.ErrNoProgress)
 		}
 	}
+}
 
-	return nil
+// fill drops the used bytes from the buffer, then makes one read into it.
+//
+// Parameters:
+//   - count: the unused bytes wanted, more than those buffered. The read asks for the rest of them,
+//     and for at least 8192 bytes.
+//
+// Returns:
+//   - int: the number of bytes read.
+//   - error: a read error other than [io.EOF].
+func (s *source) fill(count int) (int, error) {
+	unused := copy(s.buffer, s.bytes())
+
+	s.buffer, s.at = s.buffer[:unused], 0
+
+	asked := max(count-unused, readSize)
+	if free := cap(s.buffer) - unused; free < asked {
+		s.buffer = append(s.buffer[:cap(s.buffer)], make([]byte, asked-free)...)[:unused]
+	}
+
+	read, err := s.reader.Read(s.buffer[unused : unused+asked])
+
+	s.buffer = s.buffer[:unused+read]
+
+	// The bytes read may be ones still to be moved past.
+	s.discard(0)
+
+	switch {
+	case errors.Is(err, io.EOF):
+		s.ended = true
+	case err != nil:
+		return read, fmt.Errorf("read stream: %w", err)
+	default:
+	}
+
+	return read, nil
 }
 
 // seek moves to a position in the file, emptying the buffer.

@@ -41,8 +41,8 @@ func TestSourceEnsure(t *testing.T) {
 	assert.True(t, s.ended)
 }
 
-// TestSourceEnsureEmptyReads checks that ensure reads on after 99 empty reads in a row, fails after
-// 100, and carries on when called again.
+// TestSourceEnsureEmptyReads checks that ensure reads on after 99 empty reads in a row, to more bytes
+// or to the end of the stream. It fails after 100, and carries on when called again.
 func TestSourceEnsureEmptyReads(t *testing.T) {
 	t.Parallel()
 
@@ -56,6 +56,28 @@ func TestSourceEnsureEmptyReads(t *testing.T) {
 	require.ErrorIs(t, stalled.ensure(t.Context(), 1), io.ErrNoProgress)
 	require.NoError(t, stalled.ensure(t.Context(), 1))
 	assert.Len(t, stalled.bytes(), readSize)
+
+	ending := source{reader: &pausingReader{Reader: bytes.NewReader(nil), pauses: 99}}
+	require.NoError(t, ending.ensure(t.Context(), 1))
+	assert.True(t, ending.ended)
+}
+
+// TestSourceEnsureCanceled checks that ensure fails when a read cancels the context, and when the
+// bytes wanted are already buffered, and that it loses no bytes.
+func TestSourceEnsureCanceled(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	file := &cancelingReader{Reader: bytes.NewReader(make([]byte, readSize)), cancel: cancel}
+	s := source{reader: file}
+
+	require.ErrorIs(t, s.ensure(ctx, 1), context.Canceled, "the bytes read")
+	require.ErrorIs(t, s.ensure(ctx, 1), context.Canceled, "the bytes buffered")
+	require.NoError(t, s.ensure(t.Context(), 1))
+	assert.Len(t, s.bytes(), readSize)
+	assert.Equal(t, 1, file.reads)
 }
 
 // TestSourceDiscard checks that discard moves past buffered bytes, and that reading then moves past

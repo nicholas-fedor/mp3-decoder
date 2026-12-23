@@ -126,8 +126,8 @@ func Open(ctx context.Context, src io.ReadSeeker) (*Decoder, error) {
 // and is skipped. When its LAME extension gives the encoder delay and padding, the samples the
 // encoder added are left out, as Read describes. The decoder does not close src.
 //
-// The context is checked before each read of src, so it cannot stop a read that blocks. The read
-// error wraps [io.ErrNoProgress] when 100 reads in a row give neither bytes nor an error.
+// The context is checked before and after each read of src, so it cannot stop a read that blocks.
+// The read error wraps [io.ErrNoProgress] when 100 reads in a row give neither bytes nor an error.
 //
 // Parameters:
 //   - ctx: cancels the opening.
