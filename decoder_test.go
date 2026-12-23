@@ -133,6 +133,11 @@ func TestOpen(t *testing.T) {
 			"tags after the audio", slices.Concat(frames(stereoHead, 3), mp3test.APE{Items: 40, Header: true}.Bytes(), mp3test.ID3v1()),
 			3 * frame.MaxSamples, 3 * frame.MaxSamples,
 		},
+		{
+			"a footer that claims more than the file",
+			slices.Concat(frames(stereoHead, 3), mp3test.APE{Items: 5000}.Bytes()[5000:]),
+			3 * frame.MaxSamples, 3 * frame.MaxSamples,
+		},
 	}
 
 	for _, tt := range tests {

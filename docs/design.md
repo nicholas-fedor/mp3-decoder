@@ -150,6 +150,8 @@ The encoder delay and padding come from the LAME extension of any encoder, as mp
 
 `container.TrailerSize` removes ID3v1, APEv2 and Lyrics3 v2.00 tags from the end of a stream in any order. Taggers write APEv2 before ID3v1, so a search for APEv2 only at the very end, as FFmpeg does, would miss it.
 
+Cover art can make an APEv2 tag larger than the bytes searched, so the size in its footer is taken even when it reaches past them. A damaged footer can claim the whole file or more. `mp3.Open` then ignores the tags and decodes to the file's end. FFmpeg ignores such an APEv2 tag too.
+
 ## Layer III Decoding
 
 The package `internal/layer3` decodes each granule of each channel in these stages:
