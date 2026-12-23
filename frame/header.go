@@ -79,7 +79,7 @@ const (
 // MaxSize is the size in bytes of the largest frame.
 //
 // Only a free-format frame reaches it. The largest frame at a fixed bitrate holds 1729 bytes.
-const MaxSize = 3456
+const MaxSize = 3460
 
 // MaxMainDataBegin is the furthest back a Layer III frame's main data may begin, in bytes, which
 // is the largest 9-bit main_data_begin of MPEG-1.

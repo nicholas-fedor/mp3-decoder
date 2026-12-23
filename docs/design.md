@@ -128,7 +128,9 @@ So it accepts these, which a stricter reading would reject:
 
 #### Free Format
 
-A free-format header gives no frame size. `Find` measures it from the next two headers, up to 3456 bytes as mpg123 allows. Two headers must follow at one spacing plus each frame's padding. The returned header then carries the bitrate that spacing gives, so its `Size` works like any other. No frame at a fixed bitrate reaches 3456 bytes, so `frame.MaxSize` bounds every frame.
+A free-format header gives no frame size. `Find` measures it from the next two headers. Two headers must follow at one spacing plus each frame's padding. The returned header then carries the bitrate that spacing gives, so its `Size` works like any other.
+
+A frame holds at most 3460 bytes, as in mpg123. `Find` applies that limit to a stream's padded frames even when the frames it measures are not padded, since a later one may be. No frame at a fixed bitrate reaches 3460 bytes, so `frame.MaxSize` bounds every frame.
 
 The decoder gives every frame of a free-format stream the bitrate measured at its first frame. mpg123 decodes free format, though in Layer II it takes the wrong allocation table, as [Choosing a Table](#choosing-a-table) shows. FFmpeg n9.0.2 refuses to open either free-format fixture.
 
@@ -186,7 +188,7 @@ The package `internal/layer3` decodes each granule of each channel in these stag
 
 Like mpg123, the reservoir holds every byte of past main data, even bytes that granules of past frames read. FFmpeg and Symphonia hold only the bytes after the last granule they read. They lose a frame whose main data overlaps the frame before it, which mpg123 plays.
 
-A frame's own main data is copied after the bytes it reaches back to, so later stages read one contiguous slice. A fixed buffer of 3967 bytes, the reservoir plus `frame.MaxSize`, serves every frame, so nothing is allocated.
+A frame's own main data is copied after the bytes it reaches back to, so later stages read one contiguous slice. A fixed buffer of 3971 bytes, the reservoir plus `frame.MaxSize`, serves every frame, so nothing is allocated.
 
 #### Underflow
 
