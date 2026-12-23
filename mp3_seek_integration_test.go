@@ -49,9 +49,10 @@ func (f *interruptedFile) Read(p []byte) (int, error) {
 // TestSeek checks that the samples after a seek are those of a decode from the start, bit for bit,
 // on every fixture and on a Layer I stream.
 //
-// Each fixture is opened alone, whose tag frame gives its length so no walk indexes it, and joined
-// to a copy of itself, which a walk indexes. The seeks run far forward first, then back and forth,
-// to the first and last samples, to frame edges, and to random samples.
+// Each stream is opened alone and joined to a copy of itself. Open walks every joined stream, which
+// indexes its frames. It walks a stream alone only when no tag frame gives its length. The seeks run
+// far forward first, then back and forth, to the first and last samples, to frame edges, and to
+// random samples.
 func TestSeek(t *testing.T) {
 	t.Parallel()
 
