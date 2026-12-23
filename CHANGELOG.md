@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- Update nicholas-fedor/go-proxy-pull-action action to v1.1.53 by @renovate[bot] in [#52](https://github.com/nicholas-fedor/mp3-decoder/pull/52)
+- Update nicholas-fedor/actionlint-action action to v1.0.20 by @renovate[bot] in [#51](https://github.com/nicholas-fedor/mp3-decoder/pull/51)
 - Update golangci/golangci-lint-action action to v10 by @renovate[bot] in [#49](https://github.com/nicholas-fedor/mp3-decoder/pull/49)
 - Update step-security/harden-runner action to v2.24.1 by @renovate[bot] in [#47](https://github.com/nicholas-fedor/mp3-decoder/pull/47)
 - Update nicholas-fedor/govulncheck-action action to v1.1.3 by @renovate[bot] in [#45](https://github.com/nicholas-fedor/mp3-decoder/pull/45)
