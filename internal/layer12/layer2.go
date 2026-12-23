@@ -35,8 +35,7 @@ const (
 
 // decodeLayer2 decodes the audio of one Layer II frame, one granule of three sets at a time.
 //
-// The allocation table follows the frame's version, sampling frequency and bitrate per channel,
-// and the subbands above those it codes hold no samples.
+// The subbands above those in the frame's allocation table hold no samples.
 //
 // Parameters:
 //   - dst: the PCM samples as left and right pairs.

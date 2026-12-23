@@ -132,7 +132,7 @@ A free-format header gives no frame size. `Find` measures it from the next two h
 
 A frame holds at most 3460 bytes, as in mpg123. `Find` applies that limit to a stream's padded frames even when the frames it measures are not padded, since a later one may be. No frame at a fixed bitrate reaches 3460 bytes, so `frame.MaxSize` bounds every frame.
 
-The decoder gives every frame of a free-format stream the bitrate measured at its first frame. mpg123 decodes free format, though in Layer II it takes the wrong allocation table, as [Choosing a Table](#choosing-a-table) shows. FFmpeg n9.0.2 refuses to open either free-format fixture.
+The decoder gives every frame of a free-format stream the bitrate measured at its first frame. mpg123 decodes free format, though in Layer II it takes the wrong allocation table at 32 and 44.1 kHz, as [Choosing a Table](#choosing-a-table) shows. FFmpeg n9.1 refuses to open any free-format fixture.
 
 ### Tags
 
@@ -480,20 +480,17 @@ A Layer II frame codes only the lower subbands, and an allocation table says how
 
 ### Choosing a Table
 
-An MPEG-1 frame's table follows its sampling frequency and its bitrate per channel. ISO lists the bitrates that choose each table, and the leading decoders choose alike at every fixed bitrate. They part only at free-format bitrates between those the lists name:
+An MPEG-1 frame's table follows its sampling frequency and its bitrate per channel. ISO lists the bitrates that choose each table, and this decoder reads the lists as ranges. Below 56 kbit/s a frame takes the table of 8 subbands, or 12 at 32 kHz. Up to 80 kbit/s it takes the table of 27. Above that it takes 27 at 48 kHz and 30 otherwise.
 
-| Bitrate per channel | mpg123 | FFmpeg | libmad | This decoder |
-| --- | --- | --- | --- | --- |
-| Fixed bitrates | As ISO lists | As ISO lists | As ISO lists | As ISO lists |
-| Free format, up to 48 kbit/s | 27 subbands | 8 subbands, or 12 at 32 kHz | 27 at 48 kHz, 30 otherwise | 8 subbands, or 12 at 32 kHz |
-| Free format, above 48 and below 56 kbit/s | 27 subbands | 12 subbands | 27 at 48 kHz, 30 otherwise | 8 subbands, or 12 at 32 kHz |
-| Free format, 56 to 80 kbit/s | 27 subbands | 27 subbands | 27 at 48 kHz, 30 otherwise | 27 subbands |
-| Free format, above 80 and below 96 kbit/s | 27 subbands | 27 at 48 kHz, 12 otherwise | 27 at 48 kHz, 30 otherwise | 27 at 48 kHz, 30 otherwise |
-| Free format, from 96 kbit/s | 27 subbands | 27 at 48 kHz, 30 otherwise | 27 at 48 kHz, 30 otherwise | 27 at 48 kHz, 30 otherwise |
+A free-format frame takes the table of the highest bitrates, whatever its bitrate, as TwoLAME encodes it. These decoders all choose as ISO lists at every fixed bitrate and part only in free format:
 
-mpg123 chooses by the bitrate index, so a free-format stream always takes its entry for index 0, and decodes free-format streams from TwoLAME wrongly. FFmpeg and libmad choose by the bitrate a free-format stream measures. libmad takes the listed tables only at exactly the bitrates the lists name. Between them FFmpeg falls through to the table of 12 subbands, which ISO gives only to 32 kHz. This decoder reads ISO's lists as ranges, so every bitrate falls in one. Below 56 kbit/s a frame takes the table of 8 subbands, or 12 at 32 kHz, as the lowest bitrates do. Up to 80 kbit/s it takes the table of 27. Above that it takes 27 at 48 kHz and 30 otherwise, as the highest bitrates do.
+| Decoder | Table of a free-format frame |
+| --- | --- |
+| mpg123 | 27 subbands, its entry for bitrate index 0 |
+| FFmpeg | By the measured bitrate and the sampling frequency, though it opens no free-format stream |
+| libmad, minimp3 and this decoder | 27 subbands at 48 kHz, 30 otherwise |
 
-TwoLAME chooses the table of a free-format stream by its bitrate too. Its stream at 400 kbit/s takes the table of 30 subbands, and decodes to within an RMS of 8.0e-4 of the same tone at a fixed 384 kbit/s, which takes the same table. mpg123's output of it differs from that by an RMS of 0.48. `TestFreeFormatLayer2` checks the decoder against the fixed-rate stream.
+`TestFreeFormatLayer2` checks two free-format streams from TwoLAME against the same tone at a fixed 384 kbit/s, which takes the same table. In each channel, the stream at 400 kbit/s decodes to within an RMS of 8.2e-4 of it, and the one at 128 kbit/s to within 7.5e-3. The difference is coding noise, which grows as the bitrate falls. mpg123's output of the stream at 400 kbit/s differs by an RMS of at least 0.4 in each channel.
 
 ### Quantization Classes
 

@@ -12,10 +12,10 @@
 # and both skip the Info frame. versions.txt records the tools that wrote the files.
 #
 # The Layer II references come from ffmpeg's floating-point decoder, mp2float. ffmpeg skips the
-# first frame of layer2-joint.mp2 as junk, so that fixture has only mpg123's reference. Neither
-# tool decodes free-format Layer II with the allocation table its bitrate chooses, so
-# layer2-free.mp2 has no reference. It is checked against layer2-384.mp2, the same tone at a fixed
-# bitrate that chooses the same table.
+# first frame of layer2-joint.mp2 as junk, so that fixture has only mpg123's reference. The
+# free-format Layer II fixtures have no references, since mpg123 takes the wrong allocation table
+# for them and ffmpeg refuses them. They are checked against layer2-384.mp2, the same tone at a fixed
+# bitrate that takes the same table.
 #
 # golden.txt records the hash of the samples the decoder gives for each fixture. After regenerating
 # the fixtures, rerun the decoder package's tests with -update to record their new hashes.
@@ -49,6 +49,7 @@ twolame --talkativity 0 --protect --mode j --bitrate 64 "$tmp/44100-stereo.wav" 
 twolame --talkativity 0 --mode m --bitrate 96 "$tmp/44100-mono.wav" layer2-mono.mp2
 twolame --talkativity 0 --mode s --bitrate 64 "$tmp/22050-stereo.wav" layer2-mpeg2.mp2
 twolame --talkativity 0 --freeformat --mode j --bitrate 400 "$tmp/44100-stereo.wav" layer2-free.mp2
+twolame --talkativity 0 --freeformat --mode j --bitrate 128 "$tmp/44100-stereo.wav" layer2-free-128.mp2
 twolame --talkativity 0 --mode j --bitrate 384 "$tmp/44100-stereo.wav" layer2-384.mp2
 
 for name in mpeg1-joint mpeg1-mono protected; do

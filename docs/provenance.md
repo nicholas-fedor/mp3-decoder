@@ -78,7 +78,7 @@ The decoder takes each part from the best source for it. Any source may be studi
 | `layer12`: Layer II ungrouping and requantization | libmad, layer12.c (II_samples) and qc_table.dat. FFmpeg, libavcodec/mpegaudiodec_template.c (l2_unscale_group) and libavcodec/mpegaudiodec_common.c (ff_division_tabs) |
 | `layer12`: a grouped word past three samples' codes giving 0 | mpg123, src/libmpg123/init_layer12.h (INT123_init_layer12) and src/libmpg123/l12tabs.h (grp_3tab, grp_5tab and grp_9tab) |
 | `layer12`: the Layer II CRC covering the allocations and selections | libmad, layer12.c (mad_layer_II). FFmpeg, libavcodec/mpegaudiodec_template.c (mp_decode_layer2). The ISO/IEC 14496-26 conformance streams with CRCs |
-| `layer12`: the free-format table chosen by the measured bitrate | A free-format stream from TwoLAME 0.4.0, checked against the same tone at a fixed bitrate |
+| `layer12`: the free-format table chosen by the sampling frequency alone | TwoLAME, libtwolame/encode.c (twolame_encode_init). libmad, layer12.c (mad_layer_II). minimp3, minimp3.h (L12_subband_alloc_table). Checked with free-format streams from TwoLAME 0.4.0 against the same tone at a fixed bitrate |
 | `frame`, `mp3`: the frames decoded before a Layer I or Layer II seek's target, from the sets of subband samples the synthesis carries | The synthesis filterbank of this decoder |
 | `trig`: π and cosines | Machin's formula and the Taylor series of the cosine |
 

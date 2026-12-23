@@ -72,8 +72,10 @@ func TestAllocationTables(t *testing.T) {
 }
 
 // TestAllocationFor checks the table of every fixed MPEG-1 bitrate, sampling frequency and number
-// of channels against the choice mpg123 lists by bitrate index, then the lower sampling
-// frequencies and free-format bitrates between those the lists name.
+// of channels against the choice mpg123 lists by bitrate index.
+//
+// The same frame in free format must take the table of the highest bitrate. The lower sampling
+// frequencies share one table.
 func TestAllocationFor(t *testing.T) {
 	t.Parallel()
 
@@ -99,27 +101,21 @@ func TestAllocationFor(t *testing.T) {
 
 	for at, rate := range rates {
 		for mono, mode := range []frame.Mode{frame.Stereo, frame.Mono} {
+			highest := chosen[at][mono][len(bitrates)-1]
+
 			for index, bitrate := range bitrates {
 				head := frame.Header{SampleRate: rate, Bitrate: 1000 * bitrate, Version: frame.MPEG1, Layer: frame.Layer2, Mode: mode}
 
 				assert.Equal(t, chosen[at][mono][index], subbandsOf(allocationFor(head)), "%d Hz, %v, %d kbit/s", rate, mode, bitrate)
+
+				head.Free = true
+				assert.Equal(t, highest, subbandsOf(allocationFor(head)), "free format, %d Hz, %v, %d kbit/s", rate, mode, bitrate)
 			}
 		}
 	}
 
 	lower := frame.Header{SampleRate: 24000, Bitrate: 160000, Version: frame.MPEG2, Layer: frame.Layer2, Mode: frame.Stereo}
 	assert.Equal(t, lowerRateAllocation, allocationFor(lower))
-
-	free := []struct {
-		rate, perChannel, want int
-	}{
-		{44100, 50000, 8}, {32000, 50000, 12}, {44100, 90000, 30}, {48000, 90000, 27}, {44100, 500000, 30},
-	}
-
-	for _, tt := range free {
-		head := frame.Header{SampleRate: tt.rate, Bitrate: tt.perChannel, Version: frame.MPEG1, Layer: frame.Layer2, Mode: frame.Mono, Free: true}
-		assert.Equal(t, tt.want, subbandsOf(allocationFor(head)), "free format at %d Hz and %d bit/s", tt.rate, tt.perChannel)
-	}
 }
 
 // subbandsOf returns the number of subbands an allocation table holds.
