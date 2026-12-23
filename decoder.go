@@ -185,6 +185,8 @@ func (d *Decoder) Position() int64 {
 // bytes it holds, with zeros for the rest, when it holds everything before its audio data. A mono
 // stream gives each sample to both channels. The samples are not clipped.
 //
+// After a read error, the next Read carries on from where src does, with no sample lost.
+//
 // When a Layer III stream's tag gives the encoder delay and padding, the samples the encoder added
 // are left out. At the start these are the encoder delay and the 529 samples by which decoding
 // delays the audio. At the end they are the padding, less those 529 samples, before the last frame the tag

@@ -5,10 +5,12 @@ package mp3_test
 
 import (
 	"bytes"
+	"io"
 	"math/rand/v2"
 	"os"
 	"slices"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -96,6 +98,62 @@ func TestDamagedHeader(t *testing.T) {
 	require.Len(t, got, len(want)-frame.MaxSamples)
 	assert.Equal(t, want[:before], got[:before], "before the damage")
 	assert.Equal(t, want[after:], got[after-frame.MaxSamples:], "from the fourth frame after the tenth")
+}
+
+// TestReadRetried checks that a Read after a read error carries on with the samples and the counts
+// of a decode that nothing stops.
+//
+// The source fails once, at each byte from the start of the bytes before the fixture's sixth frame
+// to the end of that frame's header. The frame reaches back to main data in the frames before it, so
+// its samples show whether the decoder still knows what it moved past.
+func TestReadRetried(t *testing.T) {
+	t.Parallel()
+
+	data, starts := audioFrames(t, "mpeg1-joint.mp3")
+	junk := bytes.Repeat([]byte{0x55}, 40)
+	header := data[starts[3] : starts[3]+frame.HeaderSize]
+
+	// tests holds what lies before the sixth frame. The false header belongs to the stream, and no
+	// header follows where its frame would end.
+	tests := []struct {
+		name   string
+		before []byte
+	}{
+		{"junk with a false header", slices.Concat(junk, header, junk)},
+		{"a tag", mp3test.ID3v2{Body: 100}.Bytes()},
+		{"junk and a tag", slices.Concat(junk, mp3test.ID3v2{Body: 100}.Bytes())},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			stream := insert(data[:starts[7]], starts[5], tt.before)
+
+			whole, err := mp3.OpenStream(t.Context(), bytes.NewReader(stream))
+			require.NoError(t, err)
+
+			want := readAll(t, whole, 1000)
+
+			for at := starts[5]; at <= starts[5]+len(tt.before)+frame.HeaderSize; at++ {
+				// The first read gives the bytes up to the failure, and the second one fails.
+				source := io.MultiReader(bytes.NewReader(stream[:at]), bytes.NewReader(stream[at:]))
+
+				decoder, err := mp3.OpenStream(t.Context(), iotest.TimeoutReader(source))
+				require.NoError(t, err)
+
+				got := make([][2]float64, len(want))
+
+				read, err := decoder.Read(got)
+				require.ErrorIs(t, err, iotest.ErrTimeout)
+
+				got = append(got[:read], readAll(t, decoder, 1000)...)
+
+				require.True(t, slices.Equal(want, got), "the samples differ after a failure at byte %d", at)
+				require.Equal(t, whole.Stats(), decoder.Stats(), "the counts after a failure at byte %d", at)
+			}
+		})
+	}
 }
 
 // TestLargestFrames checks that a padded frame the stream ends inside still gives its samples when

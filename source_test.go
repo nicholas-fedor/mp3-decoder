@@ -40,7 +40,8 @@ func TestSourceEnsure(t *testing.T) {
 	assert.True(t, s.ended)
 }
 
-// TestSourceDiscard checks that discard moves past buffered bytes, then reads past the rest.
+// TestSourceDiscard checks that discard moves past buffered bytes, and that reading then moves past
+// the rest, even when the first read after it fails.
 func TestSourceDiscard(t *testing.T) {
 	t.Parallel()
 
@@ -49,14 +50,17 @@ func TestSourceDiscard(t *testing.T) {
 		data[at] = byte(at % 251)
 	}
 
-	s := source{reader: bytes.NewReader(data)}
+	s := source{reader: iotest.TimeoutReader(bytes.NewReader(data))}
 
 	require.NoError(t, s.ensure(10))
-	require.NoError(t, s.discard(2*readSize+5))
+	s.discard(2*readSize + 5)
+	require.ErrorIs(t, s.ensure(10), iotest.ErrTimeout)
 	require.NoError(t, s.ensure(10))
+	assert.Equal(t, int64(2*readSize+5), s.passed)
 	assert.Equal(t, data[2*readSize+5:2*readSize+15], s.bytes()[:10])
 
-	require.NoError(t, s.discard(len(data)))
+	s.discard(len(data))
+	require.NoError(t, s.ensure(1))
 	assert.True(t, s.ended)
 	assert.Empty(t, s.bytes())
 }
