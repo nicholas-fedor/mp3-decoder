@@ -5,6 +5,8 @@ package mp3_test
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"io"
 	"math/rand/v2"
 	"os"
@@ -17,6 +19,32 @@ import (
 	"github.com/nicholas-fedor/mp3-decoder"
 	"github.com/nicholas-fedor/mp3-decoder/frame"
 )
+
+// interruptedFile is a file whose reads are interrupted from a position on.
+type interruptedFile struct {
+	*bytes.Reader
+
+	// interrupt runs before each of those reads, which return its error. It is nil in a file that
+	// nothing interrupts.
+	interrupt func() error
+	// at is the position.
+	at int64
+}
+
+// errRead is the error a failed read of an interruptedFile returns.
+var errRead = errors.New("read failed")
+
+// Read reads up to 500 bytes, so that a seek takes many reads, or returns the interrupt's error.
+func (f *interruptedFile) Read(p []byte) (int, error) {
+	if f.interrupt != nil && f.Size()-int64(f.Len()) >= f.at {
+		err := f.interrupt()
+		if err != nil {
+			return 0, err
+		}
+	}
+
+	return f.Reader.Read(p[:min(len(p), 500)])
+}
 
 // TestSeek checks that the samples after a seek are those of a decode from the start, bit for bit,
 // on every fixture and on a Layer I stream.
@@ -102,6 +130,162 @@ func TestSeekRange(t *testing.T) {
 	stream, err := mp3.OpenStream(t.Context(), bytes.NewReader(data))
 	require.NoError(t, err)
 	require.ErrorIs(t, stream.Seek(t.Context(), 0), mp3.ErrNotSeekable)
+}
+
+// TestSeekInterrupted checks a decoder whose seek stops partway, at each read the seek takes.
+//
+// Nothing remains of the frames read before the seek, so two decoders that have read different
+// samples go on the same way. Stats counts only the frames whose samples Read gives. After the
+// frames that restore the decoder's state, the samples are those a decode from the start gives from
+// Position on. The next seek is exact again.
+func TestSeekInterrupted(t *testing.T) {
+	t.Parallel()
+
+	// tests holds seeks that a canceled context or a failed read stops. The tag of the Layer III
+	// fixture gives its length, so a seek forward walks its frames. Open walks the Layer II fixture,
+	// so a seek finds the frames it decodes first through the index.
+	tests := []struct {
+		read error
+		want error
+		name string
+		file string
+		// before holds the samples each decoder reads before the seek.
+		before [2]int
+		sample int
+	}{
+		{nil, context.Canceled, "canceled forward", "free.mp3", [2]int{0, 2000}, 17000},
+		{errRead, errRead, "a read forward", "free.mp3", [2]int{0, 2000}, 17000},
+		{errRead, errRead, "a read back", "free.mp3", [2]int{12000, 17000}, 6000},
+		{errRead, errRead, "a read of Layer II", "layer2-384.mp2", [2]int{0, 2000}, 17000},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			data, err := os.ReadFile("testdata/" + tt.file)
+			require.NoError(t, err)
+
+			want := readAll(t, openFile(t, data), 1000)
+			_, head, _ := frame.Find(data, nil)
+			restored := head.Preroll() * head.Samples()
+
+			// interrupted seeks after reading some samples, interrupted at a position of the file. It
+			// reports whether that stopped the seek.
+			interrupted := func(before int, at int64) (*mp3.Decoder, bool) {
+				file := &interruptedFile{Reader: bytes.NewReader(data), interrupt: nil, at: at}
+				decoder, err := mp3.Open(t.Context(), file)
+				require.NoError(t, err)
+
+				readFull(t, decoder, make([][2]float64, before))
+
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+
+				file.interrupt = func() error {
+					cancel()
+
+					return tt.read
+				}
+
+				counted := decoder.Stats()
+
+				err = decoder.Seek(ctx, int64(tt.sample))
+				file.interrupt = nil
+
+				if err != nil {
+					require.ErrorIs(t, err, tt.want)
+					require.Equal(t, counted, decoder.Stats())
+				}
+
+				return decoder, err != nil
+			}
+
+			stops := 0
+
+			for at := int64(0); ; at += 500 {
+				decoder, stopped := interrupted(tt.before[0], at)
+				if !stopped {
+					break
+				}
+
+				other, stopped := interrupted(tt.before[1], at)
+				require.True(t, stopped)
+
+				position, counted := int(decoder.Position()), decoder.Stats().Frames
+				samples := readAll(t, decoder, 1000)
+
+				require.Len(t, samples, len(want)-position)
+				require.True(t, slices.Equal(want[position+restored:], samples[restored:]), "the samples differ from Position on")
+				require.Equal(t, int64((len(samples)+head.Samples()-1)/head.Samples()), decoder.Stats().Frames-counted,
+					"the frames that give the samples are not those counted")
+
+				require.Equal(t, int64(position), other.Position())
+				require.True(t, slices.Equal(samples, readAll(t, other, 1000)), "samples of the frames read before remain")
+
+				require.NoError(t, decoder.Seek(t.Context(), 5000))
+				require.True(t, slices.Equal(want[5000:], readAll(t, decoder, 1000)), "the samples differ after the next seek")
+
+				stops++
+			}
+
+			assert.Positive(t, stops)
+		})
+	}
+}
+
+// TestSeekUnmoved checks that a seek that stops before it moves leaves the decoder as it was.
+func TestSeekUnmoved(t *testing.T) {
+	t.Parallel()
+
+	data, err := os.ReadFile("testdata/free.mp3")
+	require.NoError(t, err)
+
+	want := readAll(t, openFile(t, data), 1000)
+
+	// tests holds a seek whose context is canceled first, which stops its walk at the first frame, and
+	// one that a failed read stops. The seek to sample 8500 has no walk, since it decodes first the
+	// frame that Read would decode next.
+	tests := []struct {
+		read   error
+		want   error
+		name   string
+		sample int64
+	}{
+		{nil, context.Canceled, "canceled", 17000},
+		{errRead, errRead, "a read", 8500},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			file := &interruptedFile{Reader: bytes.NewReader(data), interrupt: nil, at: 0}
+			decoder, err := mp3.Open(t.Context(), file)
+			require.NoError(t, err)
+
+			readFull(t, decoder, make([][2]float64, 5000))
+
+			counted := decoder.Stats()
+
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+
+			if tt.read == nil {
+				cancel()
+			}
+
+			file.interrupt = func() error { return tt.read }
+
+			require.ErrorIs(t, decoder.Seek(ctx, tt.sample), tt.want)
+
+			file.interrupt = nil
+
+			assert.Equal(t, int64(5000), decoder.Position())
+			assert.Equal(t, counted, decoder.Stats())
+			assert.True(t, slices.Equal(want[5000:], readAll(t, decoder, 1000)), "the samples differ")
+		})
+	}
 }
 
 // openFile opens a stream as a file.

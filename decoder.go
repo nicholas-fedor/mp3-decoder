@@ -243,10 +243,13 @@ func (d *Decoder) Read(dst [][2]float64) (int, error) {
 // The samples Read gives from there are those a Read from the start gives, bit for bit. To restore
 // the bit reservoir and the filterbanks, decoding starts some frames before the sample's frame. It
 // starts 2 frames before in Layer I and 1 in Layer II. In Layer III it starts up to 10 frames
-// before in MPEG-1 and up to 257 at the lowest bitrate of MPEG-2. An index
-// of where the frames lie finds them. Reading the file fills it, and a seek past the frames
-// indexed walks the frames in between. Seeking to the number of samples [Decoder.Len] gives moves
-// to the end.
+// before in MPEG-1 and up to 257 at the lowest bitrate of MPEG-2. An index of where the frames lie
+// finds them. Reading the file fills it, and a seek past the frames indexed walks the frames in
+// between. Seeking to the number of samples [Decoder.Len] gives moves to the end.
+//
+// An error from the file or the context can stop a seek partway. [Decoder.Position] then gives the
+// sample it stopped at, and Read goes on from there. The first samples Read gives can differ from
+// those of a decode from the start.
 //
 // Parameters:
 //   - ctx: cancels the walk.
@@ -265,37 +268,38 @@ func (d *Decoder) Seek(ctx context.Context, sample int64) error {
 
 	target := d.padding.locate(sample)
 	samples := int64(d.scanner.first.Samples())
+	stood, counted := d.scanner.frames, d.stats
 
 	err := d.scanner.seek(ctx, max(target/samples-int64(d.scanner.first.Preroll()), 0))
+	if d.scanner.frames != stood {
+		// The pending samples and the state belong to where the scanner stood, even if its seek failed.
+		d.layer3.Reset()
+		d.layer12.Reset()
+
+		d.pending = nil
+	}
+
 	if err != nil {
 		return err
 	}
 
-	d.layer3.Reset()
-	d.layer12.Reset()
-
-	d.pending = nil
-
-	counted := d.stats
-
-	for d.scanner.frames*samples <= target {
-		if d.scanner.frames == target/samples {
-			d.stats = counted
-		}
-
-		err = d.decodeFrame()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-
-		if err != nil {
-			return err
-		}
+	for err = d.decodeFrame(); err == nil && d.scanner.frames*samples <= target; err = d.decodeFrame() {
+		// The frame decoded last does not hold the sample, so it is neither given nor counted.
+		d.pending, d.stats = nil, counted
 	}
 
-	// At the end of the stream, all the samples of the frame decoded last come before the sample. A
-	// tag whose frame count is wrong can also put the sample outside that frame.
-	d.pending = d.pending[min(max(sample-d.Position(), 0), int64(len(d.pending))):]
+	if errors.Is(err, io.EOF) {
+		// A tag that counts more frames than the file holds can put the sample past the end.
+		d.pending = nil
+
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	d.pending = d.pending[sample-d.Position():]
 
 	return nil
 }
