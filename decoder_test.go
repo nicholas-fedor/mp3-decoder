@@ -92,8 +92,8 @@ func TestOpenStreamErrors(t *testing.T) {
 // TestOpen checks the length a file reports, from its tag frame when the tag's byte count matches
 // the audio and from a walk over its frames otherwise, and the samples it decodes to.
 //
-// A tag whose byte count matches is trusted even when its frame count is wrong, as the first
-// case of a matching tag shows.
+// A tag whose byte count matches is trusted even when its frame count is wrong, as long as the
+// audio has room for that many frames.
 func TestOpen(t *testing.T) {
 	t.Parallel()
 
@@ -114,11 +114,19 @@ func TestOpen(t *testing.T) {
 	}{
 		{"no tag frame", frames(stereoHead, 3), 3 * frame.MaxSamples, 3 * frame.MaxSamples},
 		{
-			"a tag frame whose byte count matches", slices.Concat(tagged(mp3test.Tag{Magic: "Info", Flags: counts, Frames: 5, Size: 4 * 417}), frames(stereoHead, 3)),
-			5 * frame.MaxSamples, 3 * frame.MaxSamples,
+			"a tag frame whose byte count differs",
+			slices.Concat(tagged(mp3test.Tag{Magic: "Info", Flags: counts, Frames: 5, Size: 999}), frames(stereoHead, 3)),
+			3 * frame.MaxSamples, 3 * frame.MaxSamples,
 		},
 		{
-			"a tag frame whose byte count differs", slices.Concat(tagged(mp3test.Tag{Magic: "Info", Flags: counts, Frames: 5, Size: 999}), frames(stereoHead, 3)),
+			// The 1251 bytes after the tag frame have room for 12 of the smallest frames, at 104 bytes.
+			"a tag frame that counts as many frames as fit",
+			slices.Concat(tagged(mp3test.Tag{Magic: "Info", Flags: counts, Frames: 12, Size: 4 * 417}), frames(stereoHead, 3)),
+			12 * frame.MaxSamples, 3 * frame.MaxSamples,
+		},
+		{
+			"a tag frame that counts one frame too many",
+			slices.Concat(tagged(mp3test.Tag{Magic: "Info", Flags: counts, Frames: 13, Size: 4 * 417}), frames(stereoHead, 3)),
 			3 * frame.MaxSamples, 3 * frame.MaxSamples,
 		},
 		{

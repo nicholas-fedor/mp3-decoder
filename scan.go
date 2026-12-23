@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 
 	"github.com/nicholas-fedor/mp3-decoder/container"
 	"github.com/nicholas-fedor/mp3-decoder/frame"
@@ -29,6 +30,42 @@ type scanner struct {
 	first frame.Header
 	// frames is the number of the next frame.
 	frames int64
+}
+
+// countFrames returns the number of audio frames that a file holds.
+//
+// The frame count of the file's tag gives it, when the tag's byte count is the size of the audio
+// from the tag frame on and the audio has room for the frames. Otherwise a walk over the frames
+// counts them, which reads the whole file. The scanner must stand at the first audio frame, and
+// ends there.
+//
+// Parameters:
+//   - ctx: cancels the walk.
+//
+// Returns:
+//   - int64: the number of frames.
+//   - error: a read or seek error, or the context's error.
+func (s *scanner) countFrames(ctx context.Context) (int64, error) {
+	tagged, audio := s.tag.Frames, s.source.end-s.source.passed
+
+	sized := s.tag.Bytes == int64(s.first.Size())+audio
+	if tagged > 0 && sized && tagged*int64(s.first.MinSize()) <= audio {
+		return tagged, nil
+	}
+
+	err := s.seek(ctx, math.MaxInt64)
+	if err != nil {
+		return 0, err
+	}
+
+	walked := s.frames
+
+	err = s.seek(ctx, 0)
+	if err != nil {
+		return 0, err
+	}
+
+	return walked, nil
 }
 
 // findFirst searches the stream for its first confirmed frame and stops at it.

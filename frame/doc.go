@@ -13,7 +13,8 @@
 // search depends on. A Header gives the frame's [Version], [Layer], [Mode], sampling frequency and
 // bitrate. From those it gives the frame's size ([Header.Size]), its samples per channel
 // ([Header.Samples]) and its channels ([Header.Channels]). [Header.SameStream] reports whether two
-// headers can belong to one stream.
+// headers can belong to one stream, and [Header.MinSize] gives the size of the smallest frame that
+// stream can hold.
 //
 // # Finding Frames
 //

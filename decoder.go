@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 
 	"github.com/nicholas-fedor/mp3-decoder/frame"
 	"github.com/nicholas-fedor/mp3-decoder/internal/layer12"
@@ -79,9 +78,9 @@ var (
 // Open opens a file for decoding from its start, and finds the number of samples it decodes to.
 //
 // It finds the audio as [OpenStream] does, and decodes only the bytes before the ID3v1, APEv2 and
-// Lyrics3 tags at the end. When the stream's tag frame counts its frames and its bytes, and the
-// byte count matches the audio, the frame count gives the length. Otherwise a walk over the frame
-// headers counts the frames, which reads the whole file. The decoder does not close src.
+// Lyrics3 tags at the end. The stream's tag frame gives the length, when its byte count matches the
+// audio and the audio has room for the frames it counts. Otherwise a walk over the frame headers
+// counts the frames, which reads the whole file. The decoder does not close src.
 //
 // Parameters:
 //   - ctx: cancels the search for the first frame and the walk.
@@ -110,20 +109,9 @@ func Open(ctx context.Context, src io.ReadSeeker) (*Decoder, error) {
 
 	stream.source.file, stream.source.end = src, end
 
-	frames := stream.tag.Frames
-
-	if frames == 0 || stream.tag.Bytes != end-stream.source.passed+int64(stream.first.Size()) {
-		err = stream.seek(ctx, math.MaxInt64)
-		if err != nil {
-			return nil, err
-		}
-
-		frames = stream.frames
-
-		err = stream.seek(ctx, 0)
-		if err != nil {
-			return nil, err
-		}
+	frames, err := stream.countFrames(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	decoder.length, decoder.known = decoder.padding.kept(frames*int64(stream.first.Samples())), true
