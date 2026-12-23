@@ -69,7 +69,7 @@ func Fetch(ctx context.Context, client *http.Client, base, dir string, streams [
 	fetched := 0
 
 	for _, archive := range archives {
-		address, err := url.JoinPath(base, archive)
+		address, err := url.JoinPath(base, url.PathEscape(archive))
 		if err != nil {
 			return fetched, fmt.Errorf("archive URL: %w", err)
 		}
