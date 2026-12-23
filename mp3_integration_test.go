@@ -299,8 +299,8 @@ func unclipped(decoded, want [][2]float64) [2]conformance.Difference {
 	return differences
 }
 
-// readReference reads a reference of interleaved 32-bit little-endian floats, with as many
-// channels as fit a stream of a number of samples. A mono reference fills both channels.
+// readReference reads a reference of interleaved 32-bit little-endian floats, with the one or two
+// channels that fit a stream of a number of samples. A mono reference fills both channels.
 func readReference(t *testing.T, name string, samples int) [][2]float64 {
 	t.Helper()
 
@@ -309,6 +309,8 @@ func readReference(t *testing.T, name string, samples int) [][2]float64 {
 
 	values := len(data) / 4
 	channels := max(values/max(samples, 1), 1)
+	require.LessOrEqual(t, channels, 2, "channels of %s", name)
+
 	want := make([][2]float64, values/channels)
 
 	for at := range want {
