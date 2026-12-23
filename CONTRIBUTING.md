@@ -153,6 +153,7 @@ Each production file has a white-box test file. A package that decodes or parses
 | `<pkg>_example_test.go` | Examples of a public package's API |
 
 - **Style:** tests are table-driven with `t.Run` and call `t.Parallel()` wherever it is safe. Every test, table and helper has a doc comment. testify's `require` makes fatal checks and `assert` the rest.
+- **Exceptions to the code style:** in a `_test.go` file, a doc comment needs no `Parameters:` or `Returns:` section. A struct literal there may leave out the fields that keep their zero value.
 - **Bitstreams:** the internal package [mp3test](internal/mp3test) builds bitstreams for tests, from frame headers and tags to the audio data of each layer. It encodes from its own field definitions, so the parsers are not checked against themselves.
 - **Fuzzing:** a crasher stays as a regression seed under the package's `testdata/fuzz/<FuzzName>/`.
 - **Network:** `go test` never reaches the network. Only the fetch command does.
