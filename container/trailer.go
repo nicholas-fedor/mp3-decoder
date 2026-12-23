@@ -51,7 +51,8 @@ const (
 // TrailerSize returns the size of the tags at the end of a stream.
 //
 // It removes ID3v1, APEv2 and Lyrics3 v2.00 tags in any order. An APE tag whose footer gives a size
-// beyond tail ends the search.
+// beyond tail ends the search, and the size returned then exceeds tail. A damaged footer can claim
+// the whole stream or more. The caller must then ignore the size.
 //
 // Parameters:
 //   - tail: the last bytes of the stream.

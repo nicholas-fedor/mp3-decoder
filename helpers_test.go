@@ -64,6 +64,23 @@ func (f *failingSeeker) Seek(offset int64, whence int) (int64, error) {
 	return f.Reader.Seek(offset, whence)
 }
 
+// grownFile is a file that has grown since its size was taken.
+type grownFile struct {
+	*bytes.Reader
+
+	// size is the size the file had.
+	size int64
+}
+
+// Seek seeks as the reader does, but takes the end of the file from the size it had.
+func (f *grownFile) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekEnd {
+		return f.Reader.Seek(f.size+offset, io.SeekStart)
+	}
+
+	return f.Reader.Seek(offset, whence)
+}
+
 // failingReader is a file whose reads fail once they have handed out a count of bytes.
 type failingReader struct {
 	*bytes.Reader

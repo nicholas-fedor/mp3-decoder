@@ -10,7 +10,6 @@ import (
 	"io"
 	"math"
 
-	"github.com/nicholas-fedor/mp3-decoder/container"
 	"github.com/nicholas-fedor/mp3-decoder/frame"
 	"github.com/nicholas-fedor/mp3-decoder/internal/layer12"
 	"github.com/nicholas-fedor/mp3-decoder/internal/layer3"
@@ -65,9 +64,6 @@ type Stats struct {
 	// Undecodable is the number of frames that hold a value no encoder writes, which give silence.
 	Undecodable int64
 }
-
-// tailSize is the most bytes at the end of a file searched for the tags after its audio.
-const tailSize = 64 << 10
 
 // ErrNoFrames is returned for a stream in which no frame is found.
 var ErrNoFrames = errors.New("mp3: no frames found")
@@ -369,31 +365,4 @@ func (d *Decoder) decodeFrame() error {
 	d.pending = d.pcm[from:to]
 
 	return nil
-}
-
-// audioEnd returns where the audio of a file ends, before the tags after it.
-//
-// Parameters:
-//   - src: the file.
-//
-// Returns:
-//   - int64: the size of the file less that of the tags at its end.
-//   - error: a read or seek error.
-func audioEnd(src io.ReadSeeker) (int64, error) {
-	size, err := src.Seek(0, io.SeekEnd)
-	if err != nil {
-		return 0, fmt.Errorf("seek stream: %w", err)
-	}
-
-	_, err = src.Seek(size-min(size, tailSize), io.SeekStart)
-	if err != nil {
-		return 0, fmt.Errorf("seek stream: %w", err)
-	}
-
-	tail, err := io.ReadAll(src)
-	if err != nil {
-		return 0, fmt.Errorf("read stream: %w", err)
-	}
-
-	return size - int64(container.TrailerSize(tail)), nil
 }

@@ -4,9 +4,12 @@
 package mp3
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
+
+	"github.com/nicholas-fedor/mp3-decoder/container"
 )
 
 // source buffers the bytes of a stream that the decoder has read but not used.
@@ -31,6 +34,9 @@ type source struct {
 
 // readSize is the most bytes one read asks for.
 const readSize = 8192
+
+// tailSize is the most bytes at the end of a file searched for the tags after its audio.
+const tailSize = 64 << 10
 
 // bytes returns the unused bytes.
 //
@@ -130,4 +136,45 @@ func (s *source) seek(offset int64) error {
 	s.buffer, s.at, s.passed, s.ended = s.buffer[:0], 0, offset, false
 
 	return nil
+}
+
+// audioEnd returns where the audio of a file ends, before the tags after it.
+//
+// A damaged APEv2 footer can claim the whole file or more. The audio is then taken to run to the
+// file's end.
+//
+// Parameters:
+//   - src: the file.
+//
+// Returns:
+//   - int64: the size of the file, less that of the tags at its end.
+//   - error: a read or seek error.
+func audioEnd(src io.ReadSeeker) (int64, error) {
+	size, err := src.Seek(0, io.SeekEnd)
+	if err != nil {
+		return 0, fmt.Errorf("seek stream: %w", err)
+	}
+
+	searched := min(size, tailSize)
+
+	_, err = src.Seek(size-searched, io.SeekStart)
+	if err != nil {
+		return 0, fmt.Errorf("seek stream: %w", err)
+	}
+
+	// The spare room lets ReadFrom find the end without growing the buffer.
+	tail := bytes.NewBuffer(make([]byte, 0, searched+bytes.MinRead))
+
+	// The limit keeps out what a growing file gains after its size is taken.
+	_, err = tail.ReadFrom(io.LimitReader(src, searched))
+	if err != nil {
+		return 0, fmt.Errorf("read stream: %w", err)
+	}
+
+	tags := int64(container.TrailerSize(tail.Bytes()))
+	if tags >= size {
+		return size, nil
+	}
+
+	return size - tags, nil
 }
