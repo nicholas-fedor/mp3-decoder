@@ -39,42 +39,42 @@ func BigValues(stream *bits.Reader, table int, dst []int, end int) int {
 	for ; decoded+1 < len(dst) && stream.Pos() < end; decoded += 2 {
 		x, y := readCode(&lookupEntries, ref, stream)
 
-		dst[decoded] = signed(stream, extend(stream, x, ref.linbits))
-		dst[decoded+1] = signed(stream, extend(stream, y, ref.linbits))
+		// The linbits and signs of a pair take 28 bits at most, so one peek holds them all.
+		tail := stream.Peek(bits.MaxRead)
+		first, taken := complete(tail, x, ref.linbits)
+		second, more := complete(tail<<taken, y, ref.linbits)
+
+		dst[decoded], dst[decoded+1] = first, second
+
+		stream.Skip(taken + more)
 	}
 
 	return decoded
 }
 
-// extend adds a magnitude's linbits.
+// complete gives a magnitude the linbits and the sign that follow its code word.
+//
+// A magnitude of 15 has linbits when its table does. A magnitude of 0 has no sign.
 //
 // Parameters:
-//   - stream: the bitstream, at the linbits.
+//   - tail: the bits from the magnitude's linbits or sign on, the first in the highest place.
 //   - magnitude: the magnitude the code word gives.
-//   - linbits: the number of linbits the table has.
+//   - linbits: the number of linbits the table has, 0 for a count1 table.
 //
 // Returns:
-//   - int: the magnitude, extended when it is 15 and the table has linbits.
-func extend(stream *bits.Reader, magnitude int, linbits uint8) int {
+//   - value: the value.
+//   - taken: the number of bits its linbits and sign take.
+//
+//nolint:nonamedreturns // Same-type returns need names.
+func complete(tail uint32, magnitude int, linbits uint8) (value, taken int) {
 	if magnitude == escape && linbits > 0 {
-		return magnitude + int(stream.Read(int(linbits)))
+		magnitude += int(tail >> (bits.MaxRead - linbits))
+
+		taken = int(linbits)
 	}
 
-	return magnitude
-}
+	// A branch on the sign would often be mispredicted, since the signs of music are close to random.
+	sign := int(tail << taken >> (bits.MaxRead - 1))
 
-// signed applies a magnitude's sign bit.
-//
-// Parameters:
-//   - stream: the bitstream, at the sign bit, which a magnitude of 0 does not have.
-//   - magnitude: the magnitude.
-//
-// Returns:
-//   - int: the value, negative when the sign bit is 1.
-func signed(stream *bits.Reader, magnitude int) int {
-	if magnitude != 0 && stream.Read(1) == 1 {
-		return -magnitude
-	}
-
-	return magnitude
+	return (magnitude ^ -sign) + sign, taken + min(magnitude, 1)
 }

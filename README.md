@@ -24,7 +24,7 @@ A pure-Go decoder for MPEG-1, MPEG-2 and MPEG-2.5 audio in Layers I, II and III.
 - Tolerance for out-of-spec streams that mpg123 and FFmpeg accept
 - No cgo, assembly or dependencies beyond the standard library
 - No allocations per frame
-- Decoding at about 890× real time ([Performance](docs/design.md#performance))
+- Decoding at about 920× real time ([Performance](docs/design.md#performance))
 
 ## Supported Formats
 

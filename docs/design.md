@@ -28,6 +28,7 @@ This document explains how the decoder is built and why, part by part. Each sect
   - [Huffman Decoding](#huffman-decoding)
     - [Code Tables](#code-tables)
     - [Lookup Tables](#lookup-tables)
+    - [Linbits and Signs](#linbits-and-signs)
     - [Where Decoding Stops](#where-decoding-stops)
   - [Scalefactor Bands](#scalefactor-bands)
     - [Edges](#edges)
@@ -234,6 +235,10 @@ Generated tables were measured against the same tables built at run time, with t
 | Decoding table 13 from 64 KiB of random bits | 582 µs | 597 µs |
 | Building every table once per process | none | 419 µs and 447 KB |
 
+#### Linbits and Signs
+
+The linbits and signs of a pair follow its code word and take 28 bits at most. One read of the bitstream gives them all, and one read gives the signs of a count1 quadruple. The signs of music are close to random, so the processor would often mispredict a branch on one. Each sign is therefore applied by arithmetic, as [Measured Changes](#measured-changes) records.
+
 #### Where Decoding Stops
 
 | Case | This decoder, as FFmpeg | mpg123 |
@@ -289,9 +294,11 @@ Mixed blocks scale their lines as long bands up to where short band 3 starts, an
 
 #### Exact Tables
 
-|v|^(4/3) comes from a table of every magnitude from 0 to 8206, and 2^(e/4) from one of the four powers 2^(r/4) times a power of two. Both tables are generated from closed forms computed to 256 bits with `math/big`, then rounded to the nearest float64. The power of two is built from its exponent bits, which is exact for every gain the side information can give, from 2^-325 to 2^11. So no transcendental function runs while decoding, and the result is the same on every architecture.
+sign(v) |v|^(4/3) comes from a table of every value from -8206 to 8206, and 2^(e/4) from one of the four powers 2^(r/4) times a power of two. Both tables are generated from closed forms computed to 256 bits with `math/big`, then rounded to the nearest float64. The power of two is built from its exponent bits, which is exact for every gain the side information can give, from 2^-325 to 2^11. So no transcendental function runs while decoding, and the result is the same on every architecture.
 
-Building the power of two from its bits takes about 125 ns a granule against 155 ns with `math.Ldexp`, for the same values.
+With both signs in the table, each line takes one lookup and one product. A branch on the sign would often be mispredicted, as [Linbits and Signs](#linbits-and-signs) explains.
+
+Requantizing takes about 90 ns a granule with the power of two built from its bits, against 120 ns with `math.Ldexp`, for the same values.
 
 ### Stereo
 
@@ -665,23 +672,23 @@ Measured with `go test -bench` on an AMD Ryzen 9 7950X. The joint stereo fixture
 
 | Stage | Input | Time |
 | --- | --- | --- |
-| big_values pairs | Random bits | 10 to 15 ns a pair |
+| big_values pairs | Random bits | 6 to 8 ns a pair |
 | Main data from the bit reservoir | The joint stereo fixture | About 15 ns a frame |
-| Scalefactors and spectral values | The joint stereo fixture | About 390 ns a granule of one channel |
-| Requantization | The joint stereo fixture | About 130 ns a granule of one channel |
+| Scalefactors and spectral values | The joint stereo fixture | About 380 ns a granule of one channel |
+| Requantization | The joint stereo fixture | About 90 ns a granule of one channel |
 | Stereo | The joint stereo fixture | About 230 ns a granule of both channels |
 | Reordering | A granule of short blocks | About 310 ns |
 | Hybrid filterbank, with the fast IMDCT | Random lines | About 1.8 µs a granule of long blocks, and 1.7 µs of short blocks |
 | Polyphase synthesis, with the fast DCT | Random subband samples | About 3.3 µs a granule of one channel |
 | A frame through every stage | The joint stereo fixture | About 24 µs a frame |
-| Opening and decoding a whole stream | The joint stereo fixture | About 890 times faster than real time |
+| Opening and decoding a whole stream | The joint stereo fixture | About 920 times faster than real time |
 | A seek, then reading the frame there | The joint stereo fixture, indexed | About 265 µs, mostly the 9 frames decoded before the sample |
 | A Layer I frame through every stage | Random stereo frames with samples in every subband | About 7.5 µs a frame of 384 samples |
 | A Layer II frame through every stage | Random stereo frames at 192 kbit/s | About 26 µs a frame of 1152 samples |
 
 ### Measured Changes
 
-Each change to the transforms was measured on its own, on the joint stereo fixture. A change that keeps the order of every sum keeps the output bit for bit, and the others were recorded with new hashes.
+Each change was measured on its own, on the joint stereo fixture unless its row names another input. A change that keeps the order of every sum keeps the output bit for bit, and the others were recorded with new hashes.
 
 | Change | Measured effect | Kept |
 | --- | --- | --- |
@@ -691,7 +698,11 @@ Each change to the transforms was measured on its own, on the joint stereo fixtu
 | The 32-point DCT generated as straight-line code | Synthesis from 5.5 µs to 3.3 µs, the same bits | Yes |
 | The DCTs of the IMDCT folded in pairs | Long blocks from 3.1 µs to 2.9 µs, short blocks slower | Yes, for the kernels below |
 | The IMDCTs generated as straight-line code | Long blocks from 2.9 µs to 1.8 µs, short blocks from 3.0 µs to 1.7 µs | Yes |
+| The linbits and signs of a pair read at once, with no branch on a sign | A pair from random bits takes 6 to 8 ns instead of 11 to 16 ns, the same bits | Yes |
+| The table of powers with both signs | Requantizing random values from 330 ns to 180 ns a granule, the same bits | Yes |
 | Synthesis windowing with each sample's sum in a register | Synthesis from 3.3 µs to 4.3 µs, since each addition waits on the one before | No |
 | Skipping the IMDCT of subbands whose lines are all 0 | Not built. Its gain depends on how many subbands are silent. The fixtures, a tone with clicks, leave about 21 of 32 silent, far more than music, so they cannot measure it fairly | No |
+
+The fixtures hide most of what the two changes to the signs save, since the processor learns the few signs of a tone. Three music recordings that LAME encoded at 128 kbit/s, at 320 kbit/s and at -V 2 decode in 18 to 31% less time with both.
 
 The synthesis window now takes about 37% of decoding. It runs 32 independent sums near one multiply-add a cycle, the most scalar Go gives.
