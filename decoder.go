@@ -83,14 +83,14 @@ var (
 // counts the frames, which reads the whole file. The decoder does not close src.
 //
 // Parameters:
-//   - ctx: cancels the search for the first frame and the walk.
+//   - ctx: cancels the opening.
 //   - src: the file.
 //
 // Returns:
 //   - *Decoder: the decoder, at the first frame.
 //   - error: [ErrNoFrames], a read or seek error, or the context's error.
 func Open(ctx context.Context, src io.ReadSeeker) (*Decoder, error) {
-	end, err := audioEnd(src)
+	end, err := audioEnd(ctx, src)
 	if err != nil {
 		return nil, err
 	}
@@ -126,8 +126,11 @@ func Open(ctx context.Context, src io.ReadSeeker) (*Decoder, error) {
 // and is skipped. When its LAME extension gives the encoder delay and padding, the samples the
 // encoder added are left out, as Read describes. The decoder does not close src.
 //
+// The context is checked before and after each read of src, so it cannot stop a read that blocks.
+// The read error wraps [io.ErrNoProgress] when 100 reads in a row give neither bytes nor an error.
+//
 // Parameters:
-//   - ctx: cancels the search for the first frame.
+//   - ctx: cancels the opening.
 //   - src: the stream.
 //
 // Returns:
@@ -185,7 +188,8 @@ func (d *Decoder) Position() int64 {
 // bytes it holds, with zeros for the rest, when it holds everything before its audio data. A mono
 // stream gives each sample to both channels. The samples are not clipped.
 //
-// After a read error, the next Read carries on from where src does, with no sample lost.
+// After a read error, the next Read carries on from where src does, with no sample lost. The error
+// wraps [io.ErrNoProgress] when 100 reads of src in a row give neither bytes nor an error.
 //
 // When a Layer III stream's tag gives the encoder delay and padding, the samples the encoder added
 // are left out. At the start these are the encoder delay and the 529 samples by which decoding
@@ -203,7 +207,7 @@ func (d *Decoder) Read(dst [][2]float64) (int, error) {
 
 	for decoded < len(dst) {
 		if len(d.pending) == 0 {
-			err := d.decodeFrame()
+			err := d.decodeFrame(context.Background())
 
 			switch {
 			case errors.Is(err, io.EOF) && decoded > 0:
@@ -238,7 +242,7 @@ func (d *Decoder) Read(dst [][2]float64) (int, error) {
 // those of a decode from the start.
 //
 // Parameters:
-//   - ctx: cancels the walk.
+//   - ctx: cancels the seek.
 //   - sample: the sample's number, from 0 for the first kept.
 //
 // Returns:
@@ -269,7 +273,7 @@ func (d *Decoder) Seek(ctx context.Context, sample int64) error {
 		return err
 	}
 
-	for err = d.decodeFrame(); err == nil && d.scanner.frames*samples <= target; err = d.decodeFrame() {
+	for err = d.decodeFrame(ctx); err == nil && d.scanner.frames*samples <= target; err = d.decodeFrame(ctx) {
 		// The frame decoded last does not hold the sample, so it is neither given nor counted.
 		d.pending, d.stats = nil, counted
 	}
@@ -302,10 +306,13 @@ func (d *Decoder) Stats() Stats {
 
 // decodeFrame decodes the next frame into pcm and hands its samples to pending.
 //
+// Parameters:
+//   - ctx: cancels the reading.
+//
 // Returns:
-//   - error: [io.EOF] at the end of the stream, or a read error.
-func (d *Decoder) decodeFrame() error {
-	head, data, resynced, err := d.scanner.frame()
+//   - error: [io.EOF] at the end of the stream, a read error, or the context's error.
+func (d *Decoder) decodeFrame(ctx context.Context) error {
+	head, data, resynced, err := d.scanner.frame(ctx)
 	if err != nil {
 		return err
 	}

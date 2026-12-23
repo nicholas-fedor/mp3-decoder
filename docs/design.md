@@ -543,6 +543,8 @@ Silence for a word no encoder writes matches the scalefactor index 63 in both la
 
 A stream may be opened at any byte, as on joining a radio stream. Decoding starts at the first confirmed frame, and every frame from there gives its samples. The frames whose main data began before the join give silence, as [Missing Main Data](#missing-main-data) describes. A frame reaches back at most 511 bytes in MPEG-1 and 255 at the lower sampling frequencies, so only the first few frames can. The filterbanks then take up to two granules to hold only what came after the silence. From there the samples match a decode of the whole stream exactly. A first frame needs the header after it to confirm it, and a free-format one needs two, so a stream opened within its last frame or two finds no frame.
 
+A source may hold no frame and never end, so opening has two limits. The context is checked before and after every read, which stops a run of tags, a single large tag and a search through junk alike. A walk or a seek also checks it at each frame, so frames already read do not delay the stop. A source that gives neither bytes nor an error 100 times in a row fails with `io.ErrNoProgress`, which is the limit of `bufio.Reader` in Go's standard library. All reads go through one loop, so `Open` and `Seek` have both limits. `Read` takes no context, so it has only the second.
+
 ### Length
 
 `mp3.Open` takes a file rather than a stream, and decodes only the bytes before the tags at its end. It also finds how many samples the file decodes to, which `Len` reports. A tag frame that counts both the stream's frames and its bytes gives the length, when both counts fit the audio. The byte count must be exactly the size of the audio from the tag frame to the tags at the end. The audio after the tag frame must have room for that many of the smallest frames the stream can hold, which `frame.Header.MinSize` gives. Otherwise a walk over the frames counts them as decoding would take them, through the same search for frames, which reads the whole file.
@@ -613,7 +615,7 @@ The bound needs no side information, so the frame to start from follows from fra
 
 Frames are found through an index of where the search for each one starts, as mpg123 indexes them. It holds up to 1,024 entries. When it fills, it drops every other entry and doubles its step. The walk in `mp3.Open` fills it, and so does decoding. A seek past the frames indexed walks on from the last entry. A stream that `mp3.OpenStream` opened cannot seek.
 
-A read error or a canceled context can stop a seek. One that stops before it moves leaves the decoder as it was. One that stops partway leaves it at the frame the seek reached. The reservoir and the filterbanks keep nothing from before the seek, so the first samples from there can differ from those of a decode from the start. `Position` gives the frame's first sample, and `Stats` counts none of the frames the seek passed. The next seek that succeeds is exact again.
+A read error or a canceled context can stop a seek. One that stops before it moves leaves the decoder as it was, as does a context canceled before the seek. One that stops partway leaves it at the frame the seek reached. The reservoir and the filterbanks keep nothing from before the seek, so the first samples from there can differ from those of a decode from the start. `Position` gives the frame's first sample, and `Stats` counts none of the frames the seek passed. The next seek that succeeds is exact again.
 
 ### Damage Counts
 

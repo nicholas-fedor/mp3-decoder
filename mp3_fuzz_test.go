@@ -5,7 +5,6 @@ package mp3_test
 
 import (
 	"bytes"
-	"context"
 	"io"
 	"math"
 	"os"
@@ -80,7 +79,7 @@ func FuzzCorrupt(f *testing.F) {
 
 	data := slices.Concat(fixture, fixture, fixture)
 
-	want, err := decodeAll(f.Context(), data)
+	want, err := decodeAll(f, data)
 	require.NoError(f, err)
 
 	// The frame at byte 4976 has its side information from byte 4980 and main data after it.
@@ -94,7 +93,7 @@ func FuzzCorrupt(f *testing.F) {
 			stream[(int(at)+offset)%len(fixture)] ^= value
 		}
 
-		got, err := decodeAll(t.Context(), stream)
+		got, err := decodeAll(t, stream)
 		require.NoError(t, err)
 
 		// A damaged header of the stream gives a frame of at most 1045 bytes, at 320 kbit/s with
@@ -106,8 +105,10 @@ func FuzzCorrupt(f *testing.F) {
 
 // decodeAll opens and decodes a stream held in memory to its end, passing over frames that fail
 // to decode.
-func decodeAll(ctx context.Context, data []byte) ([][2]float64, error) {
-	decoder, err := mp3.OpenStream(ctx, bytes.NewReader(data))
+func decodeAll(tb testing.TB, data []byte) ([][2]float64, error) {
+	tb.Helper()
+
+	decoder, err := mp3.OpenStream(tb.Context(), bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}

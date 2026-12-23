@@ -5,6 +5,7 @@ package mp3
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"testing/iotest"
@@ -99,6 +100,47 @@ func (f *failingReader) Read(p []byte) (int, error) {
 	f.reads -= read
 
 	return read, err
+}
+
+// pausingReader is a file that gives neither bytes nor an error a count of times before each read.
+type pausingReader struct {
+	*bytes.Reader
+
+	// pauses is the number of empty reads before each read that hands out bytes.
+	pauses int
+	// paused counts the empty reads since the last read that handed out bytes.
+	paused int
+}
+
+// Read reads up to 8192 bytes, once the empty reads before it have run out.
+func (p *pausingReader) Read(dst []byte) (int, error) {
+	if p.paused < p.pauses {
+		p.paused++
+
+		return 0, nil
+	}
+
+	p.paused = 0
+
+	return p.Reader.Read(dst[:min(len(dst), readSize)])
+}
+
+// cancelingReader is a file whose reads cancel a context.
+type cancelingReader struct {
+	*bytes.Reader
+
+	// cancel cancels the context.
+	cancel context.CancelFunc
+	// reads counts the reads.
+	reads int
+}
+
+// Read cancels the context, then reads up to 8192 bytes.
+func (c *cancelingReader) Read(dst []byte) (int, error) {
+	c.reads++
+	c.cancel()
+
+	return c.Reader.Read(dst[:min(len(dst), readSize)])
 }
 
 // failAfter returns a source that hands out data, then fails.
