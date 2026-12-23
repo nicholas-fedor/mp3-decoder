@@ -106,6 +106,10 @@ func TestFindFreeFormat(t *testing.T) {
 			"Layer I header off the slot grid",
 			slices.Concat(offGrid(), padded(layer1FreeHead).Frame(100), layer1FreeHead.Frame(96)), 96,
 		},
+		{"largest unpadded", slices.Repeat(freeHead.Frame(MaxSize-1), 3), MaxSize - 1},
+		{"largest padded", slices.Repeat(padded(freeHead).Frame(MaxSize), 3), MaxSize},
+		{"largest unpadded in Layer I", slices.Repeat(layer1FreeHead.Frame(MaxSize-layer1Slot), 3), MaxSize - layer1Slot},
+		{"largest padded in Layer I", slices.Repeat(padded(layer1FreeHead).Frame(MaxSize), 3), MaxSize},
 	}
 
 	for _, tt := range tests {
@@ -126,6 +130,18 @@ func TestFindFreeFormat(t *testing.T) {
 // which no frame spacing of whole 4-byte slots can reach.
 func offGrid() []byte {
 	return mp3test.Place(layer1FreeHead.Frame(96), 50, layer1FreeHead.Bytes())
+}
+
+// TestFindFreeFormatTooLarge checks that Find takes no frame of a free-format stream whose padded
+// frames would pass [MaxSize], even where the frame itself does not.
+func TestFindFreeFormatTooLarge(t *testing.T) {
+	t.Parallel()
+
+	for _, head := range []mp3test.Header{freeHead, layer1FreeHead} {
+		_, _, confirmed := Find(slices.Repeat(head.Frame(MaxSize), 3), nil)
+
+		assert.False(t, confirmed)
+	}
 }
 
 // TestFindFreeFormatUnconfirmed covers a free-format frame the window ends before confirming, one

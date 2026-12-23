@@ -98,6 +98,37 @@ func TestDamagedHeader(t *testing.T) {
 	assert.Equal(t, want[after:], got[after-frame.MaxSamples:], "from the fourth frame after the tenth")
 }
 
+// TestLargestFrames checks that a padded frame the stream ends inside still gives its samples when
+// the frames before it are the largest unpadded ones of a free-format stream.
+func TestLargestFrames(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		layer   uint32
+		size    int
+		samples int
+	}{
+		{"Layer I", mp3test.Layer1, 3456, 384},
+		{"Layer II", mp3test.Layer2, 3459, frame.MaxSamples},
+		{"Layer III", mp3test.Layer3, 3459, frame.MaxSamples},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			head := mp3test.Header{Version: mp3test.MPEG1, Layer: tt.layer}
+			whole := head.Frame(tt.size)
+
+			head.Padding = true
+			cut := head.Frame(100)
+
+			assert.Len(t, decodeBytes(t, slices.Concat(whole, whole, whole, cut)), 4*tt.samples)
+		})
+	}
+}
+
 // TestAnotherStream checks that the stream ends where the frames of another stream start, here
 // those of an MPEG-2 stream after an MPEG-1 one.
 func TestAnotherStream(t *testing.T) {

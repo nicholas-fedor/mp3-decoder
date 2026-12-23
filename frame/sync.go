@@ -19,8 +19,9 @@ const (
 // Find finds the first frame in window that the header after it confirms.
 //
 // A frame counts only when accept takes its header. A free-format frame needs two headers after it
-// at one spacing, and its returned header carries the bitrate that spacing gives. The search stops
-// at the first frame that the window ends before confirming, since a longer window may confirm it.
+// at one spacing, and its returned header carries the bitrate that spacing gives. No frame of that
+// bitrate is larger than [MaxSize], padded or not. The search stops at the first frame that the
+// window ends before confirming, since a longer window may confirm it.
 //
 // Parameters:
 //   - window: the bytes to search.
@@ -76,7 +77,8 @@ func judge(frame []byte, head Header) (Header, verdict) {
 //
 // The frame's size without padding is the spacing of every frame in the stream, so the header
 // after the next one must lie at that spacing plus the next frame's padding. The spacing is at
-// least the size of the header, CRC and side information.
+// least the size of the header, CRC and side information. A padded frame of that spacing holds at
+// most [MaxSize] bytes, so every later frame does too.
 //
 // Parameters:
 //   - frame: the bytes from the frame's header onward.
@@ -86,7 +88,9 @@ func judge(frame []byte, head Header) (Header, verdict) {
 //   - Header: the header, with the bitrate the frame's size gives when it is confirmed.
 //   - verdict: the verdict.
 func measure(frame []byte, head Header) (Header, verdict) {
-	for size := head.DataAt() + head.padding(); size <= MaxSize; size++ {
+	for spacing := head.DataAt(); spacing+head.slot() <= MaxSize; spacing++ {
+		size := spacing + head.padding()
+
 		switch follows(frame, head, size) {
 		case undecided:
 			return head, undecided
@@ -95,7 +99,6 @@ func measure(frame []byte, head Header) (Header, verdict) {
 			continue
 		}
 
-		spacing := size - head.padding()
 		if spacing%head.slot() != 0 {
 			continue
 		}

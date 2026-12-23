@@ -59,16 +59,20 @@ func FuzzParse(f *testing.F) {
 	})
 }
 
-// FuzzFind checks that a confirmed frame parses to the returned header and that a header of its
-// stream follows it, and that every offset Find returns lies within the window.
+// FuzzFind checks the offsets Find returns and the frames it confirms.
 //
-// The seed corpus holds two frames, junk before them, a free-format stream and a window that ends
-// before the second header.
+// Every offset lies within the window. A confirmed frame parses to the returned header, and a
+// header of its stream follows it. No frame of its bitrate is larger than [MaxSize].
+//
+// The seed corpus holds two frames, junk before them, a free-format stream, one of the largest
+// frames and a window that ends before the second header.
 func FuzzFind(f *testing.F) {
 	two := slices.Concat(mpeg1Head.Frame(417), mpeg1Head.Frame(417))
 	free := slices.Concat(freeHead.Frame(300), freeHead.Frame(300), freeHead.Frame(300))
 
-	for _, window := range [][]byte{two, slices.Concat([]byte{0xff, 0xfe, 0x00}, two), free, two[:419]} {
+	largest := slices.Repeat(freeHead.Frame(MaxSize-1), 3)
+
+	for _, window := range [][]byte{two, slices.Concat([]byte{0xff, 0xfe, 0x00}, two), free, largest, two[:419]} {
 		f.Add(window)
 	}
 
@@ -87,5 +91,8 @@ func FuzzFind(f *testing.F) {
 		assert.True(t, head.SameStream(parsed))
 		require.Positive(t, head.Size())
 		assert.Equal(t, confirmed, follows(window[at:], head, head.Size()))
+
+		head.Padding = true
+		assert.LessOrEqual(t, head.Size(), MaxSize)
 	})
 }
