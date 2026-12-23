@@ -36,6 +36,7 @@ The decoder takes each part from the best source for it. Any source may be studi
 | `layer3`: big_values regions and the implicit regions of granules with window switching | Sieler and Sperschneider, section 4.2.4 (region0_count and region1_count). FFmpeg, libavcodec/mpegaudiodec_template.c (init_short_region and init_long_region) |
 | `layer3`: spectrum decoding order and its end | Sieler and Sperschneider, section 4.3.8 (Huffman decoding). FFmpeg, libavcodec/mpegaudiodec_template.c (huffman_decode) |
 | `layer3`: requantization formula | dist10, lsf/decoder/decode.c (III_dequantize_sample). Sieler and Sperschneider, section 4.3.9, whose copy lacks the equation images |
+| `layer3`: powers held with both signs | minimp3, minimp3.h (g_pow43) |
 | `layer3`: pretab | Sieler and Sperschneider, Table 23. FFmpeg, libavcodec/mpegaudiodec_common.c (ff_mpa_pretab) agrees |
 | `layer3`: pretab in the long bands of mixed blocks, and the mixed boundary at short band 3 | FFmpeg, libavcodec/mpegaudiodec_template.c (exponents_from_scale_factors and compute_band_indexes) |
 | `layer3`: mid/side and intensity stereo formulas, the intensity bound in each window, and position 7 coding none | Sieler and Sperschneider, section 4.3.11, whose copy lacks the equation images. dist10, lsf/decoder/decode.c (III_stereo) |

@@ -38,9 +38,18 @@ func Count1(stream *bits.Reader, table int, dst []int, end int) int {
 	for decoded+quadruple <= len(dst) && stream.Pos() < end {
 		values := quad(stream, table)
 
+		signs := stream.Peek(bits.MaxRead)
+		taken := 0
+
 		for i := range quadruple {
-			dst[decoded+i] = signed(stream, values>>(quadruple-1-i)&1)
+			value, more := complete(signs<<taken, values>>(quadruple-1-i)&1, 0)
+
+			dst[decoded+i] = value
+
+			taken += more
 		}
+
+		stream.Skip(taken)
 
 		if stream.Pos() > end {
 			clear(dst[decoded : decoded+quadruple])

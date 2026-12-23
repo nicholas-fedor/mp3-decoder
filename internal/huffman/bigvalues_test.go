@@ -48,31 +48,37 @@ func TestBigValuesEnd(t *testing.T) {
 	assert.Equal(t, 5, r.Pos())
 }
 
-// TestExtend covers a magnitude of 15 in tables with and without linbits, and a smaller one.
-func TestExtend(t *testing.T) {
+// TestComplete covers magnitudes with and without linbits, with each sign.
+func TestComplete(t *testing.T) {
 	t.Parallel()
 
-	var r bits.Reader
+	// tests holds a magnitude and the bits after its code word. The bit after each sign is its opposite,
+	// so reading the wrong one shows.
+	tests := []struct {
+		name      string
+		tail      uint32
+		magnitude int
+		linbits   uint8
+		value     int
+		taken     int
+	}{
+		{"zero", 0b1 << 31, 0, 4, 0, 0},
+		{"positive", 0b01 << 30, 14, 4, 14, 1},
+		{"negative", 0b1 << 31, 14, 4, -14, 1},
+		{"15 without linbits", 0b1 << 31, 15, 0, -15, 1},
+		{"15 with linbits of 0", 0b0000_01 << 26, 15, 4, 15, 5},
+		{"15 with linbits", 0b1011_1 << 27, 15, 4, -26, 5},
+		{"the largest value", 0b1_1111_1111_1111_01 << 17, 15, 13, 8206, 14},
+	}
 
-	r.Reset([]byte{0b1011_0000}, 0)
-	assert.Equal(t, 15+0b1011, extend(&r, 15, 4))
-	assert.Equal(t, 4, r.Pos())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	r.Reset([]byte{0xff}, 0)
-	assert.Equal(t, 15, extend(&r, 15, 0))
-	assert.Equal(t, 14, extend(&r, 14, 4))
-	assert.Zero(t, r.Pos())
-}
+			value, taken := complete(tt.tail, tt.magnitude, tt.linbits)
 
-// TestSigned covers both sign bits and a zero, which has none.
-func TestSigned(t *testing.T) {
-	t.Parallel()
-
-	var r bits.Reader
-
-	r.Reset([]byte{0b10_000000}, 0)
-	assert.Equal(t, -3, signed(&r, 3))
-	assert.Equal(t, 3, signed(&r, 3))
-	assert.Zero(t, signed(&r, 0))
-	assert.Equal(t, 2, r.Pos())
+			assert.Equal(t, tt.value, value)
+			assert.Equal(t, tt.taken, taken)
+		})
+	}
 }

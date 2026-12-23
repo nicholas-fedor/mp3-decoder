@@ -125,15 +125,9 @@ func (s *Spectrum) requantizeShort(
 func (s *Spectrum) scale(dst *[granuleLines]float64, from, to, quarters int) {
 	gain := gain(quarters)
 
+	// The table holds both signs, since a branch on the sign would often be mispredicted.
 	for line := from; line < to; line++ {
-		switch value := s.Values[line]; {
-		case value > 0:
-			dst[line] = float64(pow43[value] * gain)
-		case value < 0:
-			dst[line] = -float64(pow43[-value] * gain)
-		default:
-			dst[line] = 0
-		}
+		dst[line] = float64(pow43[s.Values[line]+maxMagnitude] * gain)
 	}
 }
 

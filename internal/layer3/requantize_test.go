@@ -36,18 +36,19 @@ const (
 // publishedPretab holds the published pretab, transcribed apart from pretab.
 var publishedPretab = [longBands]int{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 2, 0}
 
-// TestRequantizeTables checks that the generated tables hold n^(4/3) and 2^(r/4) rounded to the
-// nearest float64, or rewrites them with -update.
+// TestRequantizeTables checks that the generated tables hold sign(v) |v|^(4/3) and 2^(r/4) rounded to
+// the nearest float64, or rewrites them with -update.
 //
 // The fourth power of each cube root that is an integer must be exact.
 func TestRequantizeTables(t *testing.T) {
 	var (
-		powers   [maxMagnitude + 1]float64
+		powers   [2*maxMagnitude + 1]float64
 		quarters [quarterSteps]float64
 	)
 
-	for n := range powers {
-		powers[n] = pow43Closed(n)
+	for n := 1; n <= maxMagnitude; n++ {
+		powers[maxMagnitude+n] = pow43Closed(n)
+		powers[maxMagnitude-n] = -powers[maxMagnitude+n]
 	}
 
 	for r := range quarters {
@@ -67,7 +68,7 @@ func TestRequantizeTables(t *testing.T) {
 	assert.Equal(t, publishedPretab, pretab)
 
 	for root := 1; root*root*root <= maxMagnitude; root++ {
-		assert.InDelta(t, float64(root*root*root*root), pow43[root*root*root], 0, "%d^3", root)
+		assert.InDelta(t, float64(root*root*root*root), pow43[maxMagnitude+root*root*root], 0, "%d^3", root)
 	}
 }
 
@@ -243,13 +244,9 @@ func magnitude(value int) float64 {
 	return math.Copysign(math.Pow(math.Abs(float64(value)), 4.0/3), float64(value))
 }
 
-// pow43Closed returns n^(4/3) rounded to the nearest float64, from a cube root found by Newton's
-// method to 256 bits.
+// pow43Closed returns n^(4/3) for n from 1 on, rounded to the nearest float64, from a cube root found
+// by Newton's method to 256 bits.
 func pow43Closed(n int) float64 {
-	if n == 0 {
-		return 0
-	}
-
 	value := new(big.Float).SetPrec(precision).SetInt64(int64(n))
 	root := new(big.Float).SetPrec(precision).SetFloat64(math.Cbrt(float64(n)))
 	three := new(big.Float).SetPrec(precision).SetInt64(3)
@@ -280,7 +277,7 @@ func quarterClosed(r int) float64 {
 }
 
 // requantizeSource writes the generated file for the requantization tables.
-func requantizeSource(t *testing.T, powers *[maxMagnitude + 1]float64, quarters *[quarterSteps]float64) []byte {
+func requantizeSource(t *testing.T, powers *[2*maxMagnitude + 1]float64, quarters *[quarterSteps]float64) []byte {
 	t.Helper()
 
 	var b bytes.Buffer
@@ -293,8 +290,9 @@ func requantizeSource(t *testing.T, powers *[maxMagnitude + 1]float64, quarters 
 	}
 
 	b.WriteString("}\n\n")
-	b.WriteString("// pow43 holds n^(4/3) for each quantized magnitude n, rounded to the nearest float64.\n")
-	b.WriteString("var pow43 = [maxMagnitude + 1]float64{\n")
+	b.WriteString("// pow43 holds sign(v) |v|^(4/3) for each quantized value v, rounded to the nearest float64.\n")
+	b.WriteString("//\n// The values run from -8206 to 8206, and v is at index v + 8206.\n")
+	b.WriteString("var pow43 = [2*maxMagnitude + 1]float64{\n")
 
 	for at := 0; at < len(powers); at += 6 {
 		for _, power := range powers[at:min(at+6, len(powers))] {

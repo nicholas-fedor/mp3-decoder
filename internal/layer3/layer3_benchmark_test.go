@@ -4,6 +4,7 @@
 package layer3
 
 import (
+	"math/rand/v2"
 	"os"
 	"slices"
 	"testing"
@@ -115,7 +116,10 @@ func BenchmarkSpectrum(b *testing.B) {
 }
 
 // BenchmarkRequantize measures requantizing each channel's granule of a joint stereo file that
-// LAME encoded at -V 2.
+// LAME encoded at -V 2, and granules of random values.
+//
+// The file holds a tone, whose few signs the processor learns. The random granules hold too many to
+// learn, as music does.
 func BenchmarkRequantize(b *testing.B) {
 	data, err := os.ReadFile("../../testdata/mpeg1-joint.mp3")
 	require.NoError(b, err)
@@ -165,16 +169,34 @@ func BenchmarkRequantize(b *testing.B) {
 		at = end
 	}
 
-	var lines [granuleLines]float64
+	random := make([]granule, 128)
+	rng := rand.New(rand.NewPCG(13, 14))
 
-	for b.Loop() {
-		for at := range granules {
-			g := &granules[at]
-			g.spectrum.Requantize(&lines, &g.info, &g.factors)
-		}
+	for at := range random {
+		spectrum, factors := randomGranule(rng, 44100, false, false)
+		random[at] = granule{spectrum: *spectrum, factors: *factors}
 	}
 
-	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*len(granules)), "ns/granule")
+	for _, input := range []struct {
+		name     string
+		granules []granule
+	}{
+		{"tone", granules},
+		{"random values", random},
+	} {
+		b.Run(input.name, func(b *testing.B) {
+			var lines [granuleLines]float64
+
+			for b.Loop() {
+				for at := range input.granules {
+					g := &input.granules[at]
+					g.spectrum.Requantize(&lines, &g.info, &g.factors)
+				}
+			}
+
+			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*len(input.granules)), "ns/granule")
+		})
+	}
 }
 
 // BenchmarkStereo measures restoring the left and right lines of each granule of a joint stereo
