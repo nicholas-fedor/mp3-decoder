@@ -138,12 +138,12 @@ func TestSeekRange(t *testing.T) {
 // samples go on the same way. Stats counts only the frames whose samples Read gives. After the
 // frames that restore the decoder's state, the samples are those a decode from the start gives from
 // Position on. The next seek is exact again.
-//
-// The tag of the Layer III fixture gives its length, so a seek forward walks its frames. Open walks
-// the Layer II fixture, so a seek finds the frames it decodes first through the index.
 func TestSeekInterrupted(t *testing.T) {
 	t.Parallel()
 
+	// tests holds seeks that a canceled context or a failed read stops. The tag of the Layer III
+	// fixture gives its length, so a seek forward walks its frames. Open walks the Layer II fixture,
+	// so a seek finds the frames it decodes first through the index.
 	tests := []struct {
 		read error
 		want error
@@ -235,10 +235,6 @@ func TestSeekInterrupted(t *testing.T) {
 }
 
 // TestSeekUnmoved checks that a seek that stops before it moves leaves the decoder as it was.
-//
-// A context canceled before the seek stops a walk at its first frame. The seek to sample 8500 has no
-// walk, since it decodes first the frame that Read would decode next. A failed read of that frame
-// stops it.
 func TestSeekUnmoved(t *testing.T) {
 	t.Parallel()
 
@@ -247,6 +243,9 @@ func TestSeekUnmoved(t *testing.T) {
 
 	want := readAll(t, openFile(t, data), 1000)
 
+	// tests holds a seek whose context is canceled first, which stops its walk at the first frame, and
+	// one that a failed read stops. The seek to sample 8500 has no walk, since it decodes first the
+	// frame that Read would decode next.
 	tests := []struct {
 		read   error
 		want   error

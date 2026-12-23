@@ -119,7 +119,10 @@ func TestStatsSeek(t *testing.T) {
 	// The tag follows the header and the 32 bytes of stereo side information.
 	tag := mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer3, Bitrate: 9}.Frame(417)
 	mp3test.Place(tag, frame.HeaderSize+32, mp3test.Tag{
-		Magic: "Info", Flags: mp3test.HasFrames | mp3test.HasBytes, Frames: uint32(len(starts) + 5), Size: uint32(len(tag) + len(data)),
+		Magic:  "Info",
+		Flags:  mp3test.HasFrames | mp3test.HasBytes,
+		Frames: uint32(len(starts) + 5),
+		Size:   uint32(len(tag) + len(data)),
 	}.Bytes())
 
 	decoder = openFile(t, slices.Concat(tag, data))
