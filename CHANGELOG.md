@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Decode past free-format frames too small for their side information by @nicholas-fedor in [#74](https://github.com/nicholas-fedor/mp3-decoder/pull/74)
 - Stop opening a source that never makes progress by @nicholas-fedor in [#70](https://github.com/nicholas-fedor/mp3-decoder/pull/70)
 - Keep the place in the stream after a read error by @nicholas-fedor in [#68](https://github.com/nicholas-fedor/mp3-decoder/pull/68)
 - Reject a tag frame count the file cannot hold by @nicholas-fedor in [#66](https://github.com/nicholas-fedor/mp3-decoder/pull/66)
