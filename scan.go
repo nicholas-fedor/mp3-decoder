@@ -71,51 +71,24 @@ func (s *scanner) countFrames(ctx context.Context) (int64, error) {
 	return walked, nil
 }
 
-// findFirst searches the stream for its first confirmed frame and stops at it.
-//
-// Parameters:
-//   - ctx: cancels the search.
-//
-// Returns:
-//   - error: [ErrNoFrames], a read error, or the context's error.
-func (s *scanner) findFirst(ctx context.Context) error {
-	for {
-		err := ctx.Err()
-		if err != nil {
-			return fmt.Errorf("find first frame: %w", err)
-		}
-
-		head, found, err := s.scan()
-
-		switch {
-		case errors.Is(err, io.EOF):
-			return ErrNoFrames
-		case err != nil:
-			return err
-		case found:
-			s.first = head
-
-			return nil
-		default:
-		}
-	}
-}
-
 // frame moves past the next frame of the stream and returns it.
 //
 // A last frame that the stream ends inside is returned with the bytes it holds, when it holds its
 // side information.
 //
+// Parameters:
+//   - ctx: cancels the reading.
+//
 // Returns:
 //   - frame.Header: the frame's header, with the bitrate of a free-format stream.
 //   - []byte: the frame's bytes from its header on, valid until the next call.
 //   - bool: whether bytes before the frame were passed over as damage or junk.
-//   - error: [io.EOF] at the end of the stream, or a read error, after which the next call carries on
-//     from where this one stopped.
-func (s *scanner) frame() (frame.Header, []byte, bool, error) {
+//   - error: [io.EOF] at the end of the stream, a read error, or the context's error. After either of
+//     the last two, the next call carries on from where this one stopped.
+func (s *scanner) frame(ctx context.Context) (frame.Header, []byte, bool, error) {
 	s.index.add(s.frames, s.source.passed)
 
-	head, err := s.nextFrame()
+	head, err := s.nextFrame(ctx)
 	if err != nil {
 		return frame.Header{}, nil, false, err
 	}
@@ -124,7 +97,7 @@ func (s *scanner) frame() (frame.Header, []byte, bool, error) {
 		head.Bitrate = s.first.Bitrate
 	}
 
-	err = s.source.ensure(head.Size())
+	err = s.source.ensure(ctx, head.Size())
 	if err != nil {
 		return frame.Header{}, nil, false, err
 	}
@@ -153,12 +126,15 @@ func (s *scanner) frame() (frame.Header, []byte, bool, error) {
 // It steps over the tags a stream may carry between its frames. Any other bytes that are not a
 // frame of the stream are damage or junk, and a resync passes over them.
 //
+// Parameters:
+//   - ctx: cancels the reading.
+//
 // Returns:
 //   - frame.Header: the frame's header.
-//   - error: [io.EOF] at the end of the stream, or a read error.
-func (s *scanner) nextFrame() (frame.Header, error) {
+//   - error: [io.EOF] at the end of the stream, a read error, or the context's error.
+func (s *scanner) nextFrame(ctx context.Context) (frame.Header, error) {
 	for !s.resyncing {
-		err := s.source.ensure(frame.HeaderSize)
+		err := s.source.ensure(ctx, frame.HeaderSize)
 		if err != nil {
 			return frame.Header{}, err
 		}
@@ -168,7 +144,7 @@ func (s *scanner) nextFrame() (frame.Header, error) {
 			return head, nil
 		}
 
-		stepped, err := s.skipTag()
+		stepped, err := s.skipTag(ctx)
 		if err != nil {
 			return frame.Header{}, err
 		}
@@ -176,14 +152,14 @@ func (s *scanner) nextFrame() (frame.Header, error) {
 		s.resyncing = !stepped
 	}
 
-	return s.resync()
+	return s.resync(ctx)
 }
 
 // open moves past the tags at the start of the stream to its first confirmed frame, and past that
 // frame too when it holds a Xing, Info or VBRI tag, which it keeps.
 //
 // Parameters:
-//   - ctx: cancels the search for the first frame.
+//   - ctx: cancels the reading.
 //
 // Returns:
 //   - error: [ErrNoFrames], a read error, or the context's error.
@@ -191,15 +167,21 @@ func (s *scanner) open(ctx context.Context) error {
 	for stepped := true; stepped; {
 		var err error
 
-		stepped, err = s.skipTag()
+		stepped, err = s.skipTag(ctx)
 		if err != nil {
 			return err
 		}
 	}
 
-	err := s.findFirst(ctx)
-	if err != nil {
+	head, err := s.scan(ctx)
+
+	switch {
+	case errors.Is(err, io.EOF):
+		return ErrNoFrames
+	case err != nil:
 		return err
+	default:
+		s.first = head
 	}
 
 	// The header that confirmed the first frame follows it, so the whole frame is buffered.
@@ -217,69 +199,79 @@ func (s *scanner) open(ctx context.Context) error {
 //
 // The stream ends where a confirmed frame of another stream starts.
 //
+// Parameters:
+//   - ctx: cancels the reading.
+//
 // Returns:
 //   - frame.Header: the frame's header.
-//   - error: [io.EOF] at the end of the stream, or a read error.
-func (s *scanner) resync() (frame.Header, error) {
-	for {
-		head, found, err := s.scan()
+//   - error: [io.EOF] at the end of the stream, a read error, or the context's error.
+func (s *scanner) resync(ctx context.Context) (frame.Header, error) {
+	head, err := s.scan(ctx)
 
-		switch {
-		case err != nil:
-			return frame.Header{}, err
-		case !found:
-			continue
-		case !s.first.SameStream(head):
-			return frame.Header{}, io.EOF
-		default:
-			return head, nil
-		}
+	switch {
+	case err != nil:
+		return frame.Header{}, err
+	case !s.first.SameStream(head):
+		return frame.Header{}, io.EOF
+	default:
+		return head, nil
 	}
 }
 
-// scan searches the buffered bytes for a frame that the header after it confirms and stops at it,
-// or else moves past the bytes searched and reads more.
+// scan searches for the next frame that the header after it confirms and stops at it.
 //
-// The search stops early at a header whose frame the bytes end before confirming. When the stream
-// has ended, no more bytes can confirm it, so the search moves past it.
+// When the bytes buffered end before confirming a frame, the search reads more. When the stream has
+// ended, no more bytes can confirm the frame, so the search moves past its header.
+//
+// Parameters:
+//   - ctx: cancels the reading.
 //
 // Returns:
 //   - frame.Header: the frame's header, with the bitrate a free-format frame's spacing gives.
-//   - bool: whether a frame was found.
-//   - error: [io.EOF] when the stream ends before a frame is found, or a read error.
-func (s *scanner) scan() (frame.Header, bool, error) {
-	at, head, ok := frame.Find(s.source.bytes(), nil)
-	s.source.consume(at)
+//   - error: [io.EOF] when the stream ends before a frame is found, a read error, or the context's
+//     error.
+func (s *scanner) scan(ctx context.Context) (frame.Header, error) {
+	for {
+		at, head, ok := frame.Find(s.source.bytes(), nil)
+		s.source.consume(at)
 
-	switch {
-	case ok:
-		return head, true, nil
-	case s.source.ended && len(s.source.bytes()) >= frame.HeaderSize:
-		s.source.consume(1)
-
-		return frame.Header{}, false, nil
-	case s.source.ended:
-		return frame.Header{}, false, io.EOF
-	default:
-		return frame.Header{}, false, s.source.ensure(len(s.source.bytes()) + readSize)
+		switch {
+		case ok:
+			return head, nil
+		case !s.source.ended:
+			err := s.source.ensure(ctx, len(s.source.bytes())+readSize)
+			if err != nil {
+				return frame.Header{}, err
+			}
+		case len(s.source.bytes()) >= frame.HeaderSize:
+			s.source.consume(1)
+		default:
+			return frame.Header{}, io.EOF
+		}
 	}
 }
 
 // seek moves to a frame of a file, or to the end of the stream when it holds fewer frames.
 //
 // It starts from the last indexed frame at or before the one wanted, unless the stream already
-// stands between them. It then moves past the frames up to the one wanted.
+// stands between them. It then moves past the frames up to the one wanted. A context canceled before
+// the seek leaves the scanner where it stands.
 //
 // Parameters:
-//   - ctx: cancels the walk.
+//   - ctx: cancels the seek.
 //   - target: the frame's number.
 //
 // Returns:
 //   - error: a read or seek error, or the context's error.
 func (s *scanner) seek(ctx context.Context, target int64) error {
+	err := ctx.Err()
+	if err != nil {
+		return fmt.Errorf("seek frame: %w", err)
+	}
+
 	from, offset, ok := s.index.before(target)
 	if ok && (target < s.frames || from > s.frames) {
-		err := s.source.seek(offset)
+		err = s.source.seek(offset)
 		if err != nil {
 			return err
 		}
@@ -288,12 +280,7 @@ func (s *scanner) seek(ctx context.Context, target int64) error {
 	}
 
 	for s.frames < target {
-		err := ctx.Err()
-		if err != nil {
-			return fmt.Errorf("seek frame: %w", err)
-		}
-
-		_, _, _, err = s.frame()
+		_, _, _, err = s.frame(ctx)
 
 		switch {
 		case errors.Is(err, io.EOF):
@@ -309,11 +296,14 @@ func (s *scanner) seek(ctx context.Context, target int64) error {
 
 // skipTag moves past a tag that starts at the stream's position.
 //
+// Parameters:
+//   - ctx: cancels the reading.
+//
 // Returns:
 //   - bool: whether a tag was there.
-//   - error: a read error.
-func (s *scanner) skipTag() (bool, error) {
-	err := s.source.ensure(container.TagHeadSize)
+//   - error: a read error, or the context's error.
+func (s *scanner) skipTag(ctx context.Context) (bool, error) {
+	err := s.source.ensure(ctx, container.TagHeadSize)
 	if err != nil {
 		return false, err
 	}

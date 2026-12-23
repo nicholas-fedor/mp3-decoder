@@ -155,6 +155,7 @@ func TestSeekInterrupted(t *testing.T) {
 		sample int
 	}{
 		{nil, context.Canceled, "canceled forward", "free.mp3", [2]int{0, 2000}, 17000},
+		{nil, context.Canceled, "canceled back", "free.mp3", [2]int{12000, 17000}, 6000},
 		{errRead, errRead, "a read forward", "free.mp3", [2]int{0, 2000}, 17000},
 		{errRead, errRead, "a read back", "free.mp3", [2]int{12000, 17000}, 6000},
 		{errRead, errRead, "a read of Layer II", "layer2-384.mp2", [2]int{0, 2000}, 17000},
@@ -244,16 +245,16 @@ func TestSeekUnmoved(t *testing.T) {
 
 	want := readAll(t, openFile(t, data), 1000)
 
-	// tests holds a seek whose context is canceled first, which stops its walk at the first frame, and
-	// one that a failed read stops. The seek to sample 8500 has no walk, since it decodes first the
-	// frame that Read would decode next.
+	// tests holds seeks whose context is canceled first, and one that a failed read stops. The seek to
+	// sample 8500 has no walk, since it decodes first the frame that Read would decode next.
 	tests := []struct {
 		read   error
 		want   error
 		name   string
 		sample int64
 	}{
-		{nil, context.Canceled, "canceled", 17000},
+		{nil, context.Canceled, "canceled forward", 17000},
+		{nil, context.Canceled, "canceled back", 1000},
 		{errRead, errRead, "a read", 8500},
 	}
 

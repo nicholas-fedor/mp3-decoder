@@ -4,7 +4,7 @@
 package mp3
 
 import (
-	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -34,8 +34,12 @@ type source struct {
 	ended bool
 }
 
-// readSize is the most bytes one read asks for.
+// readSize is the fewest bytes one read asks for.
 const readSize = 8192
+
+// maxEmptyReads is the number of reads in a row that give neither bytes nor an error before reading
+// fails.
+const maxEmptyReads = 100
 
 // tailSize is the most bytes at the end of a file searched for the tags after its audio.
 const tailSize = 64 << 10
@@ -75,21 +79,31 @@ func (s *source) discard(count int) {
 // ensure reads until a count of unused bytes is buffered or the stream ends.
 //
 // Parameters:
+//   - ctx: cancels the reading, checked before each read.
 //   - count: the bytes wanted.
 //
 // Returns:
-//   - error: a read error other than [io.EOF].
-func (s *source) ensure(count int) error {
+//   - error: a read error other than [io.EOF], the context's error, or [io.ErrNoProgress] after 100
+//     reads in a row that give neither bytes nor an error.
+func (s *source) ensure(ctx context.Context, count int) error {
+	empty := 0
+
 	for len(s.buffer)-s.at < count && !s.ended {
+		err := ctx.Err()
+		if err != nil {
+			return fmt.Errorf("read stream: %w", err)
+		}
+
 		unused := copy(s.buffer, s.buffer[s.at:])
 
 		s.buffer, s.at = s.buffer[:unused], 0
 
-		if free := cap(s.buffer) - unused; free < readSize {
-			s.buffer = append(s.buffer[:cap(s.buffer)], make([]byte, readSize-free)...)[:unused]
+		asked := max(count-unused, readSize)
+		if free := cap(s.buffer) - unused; free < asked {
+			s.buffer = append(s.buffer[:cap(s.buffer)], make([]byte, asked-free)...)[:unused]
 		}
 
-		read, err := s.reader.Read(s.buffer[unused : unused+readSize])
+		read, err := s.reader.Read(s.buffer[unused : unused+asked])
 
 		s.buffer = s.buffer[:unused+read]
 
@@ -101,7 +115,14 @@ func (s *source) ensure(count int) error {
 			s.ended = true
 		case err != nil:
 			return fmt.Errorf("read stream: %w", err)
+		case read > 0:
+			empty = 0
 		default:
+			empty++
+
+			if empty == maxEmptyReads {
+				return fmt.Errorf("read stream: %w", io.ErrNoProgress)
+			}
 		}
 	}
 
@@ -134,12 +155,13 @@ func (s *source) seek(offset int64) error {
 // file's end.
 //
 // Parameters:
+//   - ctx: cancels the reading.
 //   - src: the file.
 //
 // Returns:
 //   - int64: the size of the file, less that of the tags at its end.
-//   - error: a read or seek error.
-func audioEnd(src io.ReadSeeker) (int64, error) {
+//   - error: a read or seek error, or the context's error.
+func audioEnd(ctx context.Context, src io.ReadSeeker) (int64, error) {
 	size, err := src.Seek(0, io.SeekEnd)
 	if err != nil {
 		return 0, fmt.Errorf("seek stream: %w", err)
@@ -147,21 +169,22 @@ func audioEnd(src io.ReadSeeker) (int64, error) {
 
 	searched := min(size, tailSize)
 
-	_, err = src.Seek(size-searched, io.SeekStart)
+	tail := new(source)
+
+	// The source ends at the size taken, which keeps out what a growing file gains after that.
+	tail.file, tail.end = src, size
+
+	err = tail.seek(size - searched)
 	if err != nil {
-		return 0, fmt.Errorf("seek stream: %w", err)
+		return 0, err
 	}
 
-	// The spare room lets ReadFrom find the end without growing the buffer.
-	tail := bytes.NewBuffer(make([]byte, 0, searched+bytes.MinRead))
-
-	// The limit keeps out what a growing file gains after its size is taken.
-	_, err = tail.ReadFrom(io.LimitReader(src, searched))
+	err = tail.ensure(ctx, int(searched))
 	if err != nil {
-		return 0, fmt.Errorf("read stream: %w", err)
+		return 0, err
 	}
 
-	tags := int64(container.TrailerSize(tail.Bytes()))
+	tags := int64(container.TrailerSize(tail.bytes()))
 	if tags >= size {
 		return size, nil
 	}

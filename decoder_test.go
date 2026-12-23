@@ -69,6 +69,7 @@ func TestOpenStreamErrors(t *testing.T) {
 		{bytes.NewReader(mp3test.ID3v2{Body: 3 * readSize}.Bytes()[:100]), ErrNoFrames, "a tag longer than the stream", false},
 		{failAfter(mp3test.ID3v2{Body: 3 * readSize}.Bytes()[:100]), errSource, "failing in a tag", false},
 		{failAfter(bytes.Repeat([]byte{0xff}, 100)), errSource, "failing in a search", false},
+		{&pausingReader{Reader: bytes.NewReader(nil), pauses: maxEmptyReads}, io.ErrNoProgress, "empty reads", false},
 	}
 
 	for _, tt := range tests {
@@ -196,7 +197,7 @@ func TestInfo(t *testing.T) {
 }
 
 // TestOpenErrors checks the files that do not open: seeks and reads that fail, files without
-// frames or of another layer, and a canceled search.
+// frames or of another layer, and a canceled context.
 func TestOpenErrors(t *testing.T) {
 	t.Parallel()
 
@@ -214,6 +215,7 @@ func TestOpenErrors(t *testing.T) {
 		{&failingSeeker{Reader: bytes.NewReader(long), seeks: 3}, errSource, "the seek back after the walk", false},
 		{&failingReader{Reader: bytes.NewReader(long), reads: 100}, errSource, "the read of the tail", false},
 		{&failingReader{Reader: bytes.NewReader(long), reads: len(long) + readSize + 100}, errSource, "a read in the walk", false},
+		{&pausingReader{Reader: bytes.NewReader(long), pauses: maxEmptyReads}, io.ErrNoProgress, "empty reads", false},
 		{bytes.NewReader(bytes.Repeat([]byte{0xff}, 5000)), ErrNoFrames, "no frames", false},
 		{bytes.NewReader(long), context.Canceled, "canceled", true},
 	}
@@ -237,7 +239,7 @@ func TestOpenErrors(t *testing.T) {
 }
 
 // TestSeekErrors checks that a seek stops at a failing seek or read of the file, or at a canceled
-// walk.
+// context.
 //
 // The stream's tag frame gives its length, so Open walks none of its frames and a seek far into
 // it walks them. Open reads the last 64 KiB and then one read of the start.

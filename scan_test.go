@@ -53,7 +53,7 @@ func TestScanPastUnconfirmable(t *testing.T) {
 }
 
 // TestScannerSeek checks that seeks forward, back and past the end stand the scanner at the frame
-// wanted, and that a canceled walk stops with the context's error.
+// wanted, and that a canceled seek leaves it where it stands.
 func TestScannerSeek(t *testing.T) {
 	t.Parallel()
 
@@ -69,7 +69,7 @@ func TestScannerSeek(t *testing.T) {
 		require.NoError(t, walker.seek(t.Context(), target))
 		assert.Equal(t, target, walker.frames)
 
-		_, _, _, err := walker.frame()
+		_, _, _, err := walker.frame(t.Context())
 		require.NoError(t, err)
 		assert.Equal(t, starts[target]+417, walker.source.passed, "frame %d", target)
 	}
@@ -80,11 +80,8 @@ func TestScannerSeek(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	require.NoError(t, walker.seek(ctx, 3), "a seek to an indexed frame walks no frames")
-
-	fresh := scanner{source: source{reader: bytes.NewReader(data), file: bytes.NewReader(data), end: int64(len(data))}}
-	require.NoError(t, fresh.open(t.Context()))
-	require.ErrorIs(t, fresh.seek(ctx, 3), context.Canceled)
+	require.ErrorIs(t, walker.seek(ctx, 3), context.Canceled)
+	assert.Equal(t, int64(5), walker.frames)
 }
 
 // TestScannerSeekAfterError checks that a seek forgets the junk or the tag in which a read error
@@ -117,10 +114,53 @@ func TestScannerSeekAfterError(t *testing.T) {
 
 			require.NoError(t, walker.seek(t.Context(), 0))
 
-			_, _, resynced, err := walker.frame()
+			_, _, resynced, err := walker.frame(t.Context())
 			require.NoError(t, err)
 			assert.False(t, resynced)
 			assert.Equal(t, int64(417), walker.source.passed)
+		})
+	}
+}
+
+// TestScannerCanceled checks that opening and a seek stop before their next read once the context is
+// canceled, whatever they are moving past.
+func TestScannerCanceled(t *testing.T) {
+	t.Parallel()
+
+	// tests holds bytes that take many reads to move past.
+	tests := []struct {
+		name string
+		data []byte
+	}{
+		{"many tags", bytes.Repeat(mp3test.ID3v1(), 1000)},
+		{"one large tag", mp3test.ID3v2{Body: 128000}.Bytes()},
+		{"junk", make([]byte, 128000)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+
+			file := &cancelingReader{Reader: bytes.NewReader(tt.data), cancel: cancel}
+			opener := scanner{source: source{reader: file}}
+
+			require.ErrorIs(t, opener.open(ctx), context.Canceled)
+			assert.Equal(t, 1, file.reads, "opening")
+
+			walker := scanner{source: source{reader: bytes.NewReader(frames(stereoHead, 2))}}
+			require.NoError(t, walker.open(t.Context()))
+
+			ctx, cancel = context.WithCancel(t.Context())
+			defer cancel()
+
+			file = &cancelingReader{Reader: bytes.NewReader(tt.data), cancel: cancel}
+			walker.source.reader = file
+
+			require.ErrorIs(t, walker.seek(ctx, 3), context.Canceled)
+			assert.Equal(t, 1, file.reads, "seeking")
 		})
 	}
 }

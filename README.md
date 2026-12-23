@@ -148,6 +148,8 @@ Besides errors from the reader and the context, the package returns these sentin
 | `ErrNotSeekable` | `Seek` is called on a decoder from `mp3.OpenStream` |
 | `ErrOutOfRange` | `Seek` is given a sample below 0 or above `Len` |
 
+A reader that keeps returning neither bytes nor an error gives an error that wraps `io.ErrNoProgress`.
+
 ## Packages
 
 | Package | Contents |

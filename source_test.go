@@ -5,6 +5,7 @@ package mp3
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"slices"
 	"testing"
@@ -28,16 +29,33 @@ func TestSourceEnsure(t *testing.T) {
 
 	s := source{reader: iotest.OneByteReader(bytes.NewReader(data))}
 
-	require.NoError(t, s.ensure(100))
+	require.NoError(t, s.ensure(t.Context(), 100))
 	assert.Equal(t, data[:100], s.bytes())
 
 	s.consume(60)
-	require.NoError(t, s.ensure(2*readSize))
+	require.NoError(t, s.ensure(t.Context(), 2*readSize))
 	assert.Equal(t, data[60:60+2*readSize], s.bytes())
 
-	require.NoError(t, s.ensure(len(data)))
+	require.NoError(t, s.ensure(t.Context(), len(data)))
 	assert.Equal(t, data[60:], s.bytes())
 	assert.True(t, s.ended)
+}
+
+// TestSourceEnsureEmptyReads checks that ensure reads on after 99 empty reads in a row, fails after
+// 100, and carries on when called again.
+func TestSourceEnsureEmptyReads(t *testing.T) {
+	t.Parallel()
+
+	data := make([]byte, 2*readSize)
+
+	patient := source{reader: &pausingReader{Reader: bytes.NewReader(data), pauses: 99}}
+	require.NoError(t, patient.ensure(t.Context(), len(data)))
+	assert.Len(t, patient.bytes(), len(data))
+
+	stalled := source{reader: &pausingReader{Reader: bytes.NewReader(data), pauses: 100}}
+	require.ErrorIs(t, stalled.ensure(t.Context(), 1), io.ErrNoProgress)
+	require.NoError(t, stalled.ensure(t.Context(), 1))
+	assert.Len(t, stalled.bytes(), readSize)
 }
 
 // TestSourceDiscard checks that discard moves past buffered bytes, and that reading then moves past
@@ -52,15 +70,15 @@ func TestSourceDiscard(t *testing.T) {
 
 	s := source{reader: iotest.TimeoutReader(bytes.NewReader(data))}
 
-	require.NoError(t, s.ensure(10))
+	require.NoError(t, s.ensure(t.Context(), 10))
 	s.discard(2*readSize + 5)
-	require.ErrorIs(t, s.ensure(10), iotest.ErrTimeout)
-	require.NoError(t, s.ensure(10))
+	require.ErrorIs(t, s.ensure(t.Context(), 10), iotest.ErrTimeout)
+	require.NoError(t, s.ensure(t.Context(), 10))
 	assert.Equal(t, int64(2*readSize+5), s.passed)
 	assert.Equal(t, data[2*readSize+5:2*readSize+15], s.bytes()[:10])
 
 	s.discard(len(data))
-	require.NoError(t, s.ensure(1))
+	require.NoError(t, s.ensure(t.Context(), 1))
 	assert.True(t, s.ended)
 	assert.Empty(t, s.bytes())
 }
@@ -104,9 +122,24 @@ func TestAudioEnd(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			end, err := audioEnd(tt.file)
+			end, err := audioEnd(t.Context(), tt.file)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, end)
 		})
 	}
+}
+
+// TestAudioEndCanceled checks that the search for the end of the audio stops before its next read
+// once the context is canceled.
+func TestAudioEndCanceled(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	file := &cancelingReader{Reader: bytes.NewReader(make([]byte, 2*readSize)), cancel: cancel}
+
+	_, err := audioEnd(ctx, file)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Equal(t, 1, file.reads)
 }
