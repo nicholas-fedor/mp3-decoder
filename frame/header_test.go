@@ -250,30 +250,35 @@ func TestHeaderDataAt(t *testing.T) {
 	assert.Equal(t, 6, Header{Version: MPEG1, Layer: Layer2, Protected: true}.DataAt())
 }
 
-// TestHeaderMinDataSize checks the smallest frame of a stream against its lowest bitrate.
-func TestHeaderMinDataSize(t *testing.T) {
+// TestHeaderMinSize checks the smallest frame of a stream, whose headers may differ in bitrate and
+// padding, and the bytes it holds after a CRC and the side information of two channels.
+func TestHeaderMinSize(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name string
 		head Header
-		want int
+		size int
+		data int
 	}{
 		// 1152*32000/(8*48000) = 96 bytes, less 4 + 2 + 32.
-		{"MPEG-1", Header{SampleRate: 48000, Bitrate: 320000, Version: MPEG1, Layer: Layer3, Mode: Mono}, 58},
+		{"MPEG-1", Header{SampleRate: 48000, Bitrate: 320000, Version: MPEG1, Layer: Layer3, Mode: Mono}, 96, 58},
 		// 576*8000/(8*24000) = 24 bytes, less 4 + 2 + 17.
-		{"MPEG-2", Header{SampleRate: 24000, Bitrate: 64000, Version: MPEG2, Layer: Layer3, Padding: true}, 1},
+		{"MPEG-2", Header{SampleRate: 24000, Bitrate: 64000, Version: MPEG2, Layer: Layer3, Padding: true}, 24, 1},
 		// 576*8000/(8*8000) = 72 bytes, less 4 + 2 + 17.
-		{"MPEG-2.5", Header{SampleRate: 8000, Bitrate: 8000, Version: MPEG25, Layer: Layer3}, 49},
-		// 1152*100000/(8*44100) = 326 bytes, less 4 + 2 + 32.
-		{"free format", Header{SampleRate: 44100, Bitrate: 100000, Version: MPEG1, Layer: Layer3, Free: true}, 288},
-		{"free format unmeasured", Header{SampleRate: 44100, Version: MPEG1, Layer: Layer3, Free: true}, 0},
+		{"MPEG-2.5", Header{SampleRate: 8000, Bitrate: 8000, Version: MPEG25, Layer: Layer3}, 72, 49},
+		// 384*32000/(8*4*48000) = 8 slots of 4 bytes, less 4 + 2.
+		{"Layer I", Header{SampleRate: 48000, Bitrate: 448000, Version: MPEG1, Layer: Layer1, Padding: true}, 32, 26},
 		// 1152*32000/(8*48000) = 96 bytes, less 4 + 2.
-		{"Layer II", Header{SampleRate: 48000, Bitrate: 192000, Version: MPEG1, Layer: Layer2}, 90},
+		{"Layer II", Header{SampleRate: 48000, Bitrate: 192000, Version: MPEG1, Layer: Layer2}, 96, 90},
+		// 1152*100000/(8*44100) = 326 bytes, less 4 + 2 + 32.
+		{"free format", Header{SampleRate: 44100, Bitrate: 100000, Version: MPEG1, Layer: Layer3, Free: true}, 326, 288},
+		{"free format unmeasured", Header{SampleRate: 44100, Version: MPEG1, Layer: Layer3, Free: true}, 0, 0},
 	}
 
 	for _, tt := range tests {
-		assert.Equal(t, tt.want, tt.head.minDataSize(), tt.name)
+		assert.Equal(t, tt.size, tt.head.MinSize(), "%s: size", tt.name)
+		assert.Equal(t, tt.data, tt.head.minDataSize(), "%s: data", tt.name)
 	}
 }
 

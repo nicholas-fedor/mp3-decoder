@@ -174,6 +174,31 @@ func TestLen(t *testing.T) {
 	}
 }
 
+// TestLenForged checks that a file whose tag counts more frames than the file has room for still
+// knows the number of samples it decodes to.
+func TestLenForged(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"mpeg1-joint.mp3", "free.mp3", "mpeg2.mp3"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			data, err := os.ReadFile("testdata/" + name)
+			require.NoError(t, err)
+
+			// The frame count follows the tag's magic and flags.
+			at := max(bytes.Index(data, []byte("Info")), bytes.Index(data, []byte("Xing")))
+			require.Positive(t, at)
+			binary.BigEndian.PutUint32(data[at+8:], math.MaxUint32)
+
+			decoder := openFile(t, data)
+			length, known := decoder.Len()
+			assert.True(t, known)
+			assert.Equal(t, int64(len(readAll(t, decoder, 1000))), length)
+		})
+	}
+}
+
 // TestReaders checks that the samples do not depend on how the source hands out its bytes or how
 // many samples each Read asks for.
 func TestReaders(t *testing.T) {

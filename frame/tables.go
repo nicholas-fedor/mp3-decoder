@@ -35,3 +35,22 @@ var lsfBitrates = [4][15]int{
 	Layer2: {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160},
 	Layer3: {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160},
 }
+
+// bitrate looks up a bitrate index.
+//
+// MPEG-2.5 shares the MPEG-2 table.
+//
+// Parameters:
+//   - version: the MPEG version.
+//   - layer: the layer.
+//   - index: the bitrate index, below 15.
+//
+// Returns:
+//   - int: the bitrate in bit/s, or 0 for free format.
+func bitrate(version Version, layer Layer, index uint32) int {
+	if version == MPEG1 {
+		return mpeg1Bitrates[layer][index] * kilo
+	}
+
+	return lsfBitrates[layer][index] * kilo
+}

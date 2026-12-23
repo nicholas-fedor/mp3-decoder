@@ -233,6 +233,26 @@ func (h Header) DataAt() int {
 	return at
 }
 
+// MinSize returns the size of the smallest frame that the header's stream can hold.
+//
+// The frames of a stream may change their bitrate, so the smallest is a frame at the lowest bitrate
+// of its version and layer, with no padding. A free-format stream keeps its bitrate.
+//
+// Returns:
+//   - int: the size in bytes, header included, or 0 when the bitrate of a free-format stream is
+//     unknown.
+func (h Header) MinSize() int {
+	smallest := h
+
+	smallest.Padding = false
+
+	if !h.Free {
+		smallest.Bitrate = bitrate(h.Version, h.Layer, 1)
+	}
+
+	return smallest.Size()
+}
+
 // Preroll returns how many frames before a frame decoding must start for that frame to decode as
 // it does in the whole stream.
 //
@@ -331,23 +351,18 @@ func (h Header) Size() int {
 // minDataSize returns the fewest bytes after the side information that a frame of the header's
 // stream holds.
 //
-// The frames of a stream may change their bitrate and mode and whether a CRC follows the header,
-// so the smallest is a frame at the stream's lowest bitrate with no padding, a CRC and the side
-// information of two channels. A free-format stream keeps its bitrate.
+// The frames of a stream may change their mode and whether a CRC follows the header, so the
+// smallest frame is taken to hold a CRC and the side information of two channels.
 //
 // Returns:
 //   - int: the size in bytes, or 0 when the smallest frame holds nothing after its side
 //     information or the bitrate of a free-format stream is unknown.
 func (h Header) minDataSize() int {
-	smallest := h
+	widest := h
 
-	smallest.Mode, smallest.Padding, smallest.Protected = Stereo, false, true
+	widest.Mode, widest.Protected = Stereo, true
 
-	if !h.Free {
-		smallest.Bitrate = bitrate(h.Version, h.Layer, 1)
-	}
-
-	return max(smallest.Size()-smallest.DataAt(), 0)
+	return max(h.MinSize()-widest.DataAt(), 0)
 }
 
 // padding returns the size of the frame's padding.
@@ -372,23 +387,4 @@ func (h Header) slot() int {
 	}
 
 	return 1
-}
-
-// bitrate looks up a bitrate index.
-//
-// MPEG-2.5 shares the MPEG-2 table.
-//
-// Parameters:
-//   - version: the MPEG version.
-//   - layer: the layer.
-//   - index: the bitrate index, below 15.
-//
-// Returns:
-//   - int: the bitrate in bit/s, or 0 for free format.
-func bitrate(version Version, layer Layer, index uint32) int {
-	if version == MPEG1 {
-		return mpeg1Bitrates[layer][index] * kilo
-	}
-
-	return lsfBitrates[layer][index] * kilo
 }

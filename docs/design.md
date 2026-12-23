@@ -545,9 +545,9 @@ A stream may be opened at any byte, as on joining a radio stream. Decoding start
 
 ### Length
 
-`mp3.Open` takes a file rather than a stream, and decodes only the bytes before the tags at its end. It also finds how many samples the file decodes to, which `Len` reports. A tag frame that counts both the stream's frames and its bytes gives the length, when the byte count is exactly the size of the audio from the tag frame to the tags at the end. Otherwise a walk over the frames counts them as decoding would take them, through the same search for frames, which reads the whole file.
+`mp3.Open` takes a file rather than a stream, and decodes only the bytes before the tags at its end. It also finds how many samples the file decodes to, which `Len` reports. A tag frame that counts both the stream's frames and its bytes gives the length, when both counts fit the audio. The byte count must be exactly the size of the audio from the tag frame to the tags at the end. The audio after the tag frame must have room for that many of the smallest frames the stream can hold, which `frame.Header.MinSize` gives. Otherwise a walk over the frames counts them as decoding would take them, through the same search for frames, which reads the whole file.
 
-FFmpeg drops the frame count only when the file is larger than the byte count by more than a sixteenth, which it takes for files joined together, and keeps it otherwise. `Len` must be exact, so this decoder takes the count only on an exact match. Every fixture's tag matches, so they open without a walk, and a fixture joined to a copy of itself is walked.
+FFmpeg drops the frame count only when the file is larger than the byte count by more than a sixteenth, which it takes for files joined together, and keeps it otherwise. `Len` must be exact, so this decoder takes the count only on an exact match. The check for room only bounds a wrong frame count. Finding one that fits would take a walk over every file. Every fixture's tag matches, so they open without a walk, and a fixture joined to a copy of itself is walked.
 
 The walk also fills the frame index that [Seeking](#seeking) uses. `mp3.OpenStream` knows no length.
 
