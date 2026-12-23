@@ -14,6 +14,7 @@ import (
 	"github.com/nicholas-fedor/mp3-decoder"
 	"github.com/nicholas-fedor/mp3-decoder/frame"
 	"github.com/nicholas-fedor/mp3-decoder/internal/layer3"
+	"github.com/nicholas-fedor/mp3-decoder/internal/mp3test"
 )
 
 // TestStats checks the counts of a clean stream, of a damaged CRC, of junk between frames and of
@@ -100,6 +101,9 @@ func TestStats(t *testing.T) {
 
 // TestStatsSeek checks that the frames a seek decodes before its sample are not counted, though
 // the first of them may give silence, while the frame that holds the sample is.
+//
+// A seek past the last frame counts none. A tag that counts more frames than the file holds allows
+// one.
 func TestStatsSeek(t *testing.T) {
 	t.Parallel()
 
@@ -111,6 +115,18 @@ func TestStatsSeek(t *testing.T) {
 
 	readAll(t, decoder, 1000)
 	assert.Equal(t, mp3.Stats{Frames: int64(len(starts) - 20)}, decoder.Stats())
+
+	// The tag follows the header and the 32 bytes of stereo side information.
+	tag := mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer3, Bitrate: 9}.Frame(417)
+	mp3test.Place(tag, frame.HeaderSize+32, mp3test.Tag{
+		Magic: "Info", Flags: mp3test.HasFrames | mp3test.HasBytes, Frames: uint32(len(starts) + 5), Size: uint32(len(tag) + len(data)),
+	}.Bytes())
+
+	decoder = openFile(t, slices.Concat(tag, data))
+	length, _ := decoder.Len()
+
+	require.NoError(t, decoder.Seek(t.Context(), length-1))
+	assert.Zero(t, decoder.Stats())
 }
 
 // reachingBefore counts the frames from one on whose main data begins before the main data of

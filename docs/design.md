@@ -609,6 +609,8 @@ The bound needs no side information, so the frame to start from follows from fra
 
 Frames are found through an index of where the search for each one starts, as mpg123 indexes them. It holds up to 1,024 entries. When it fills, it drops every other entry and doubles its step. The walk in `mp3.Open` fills it, and so does decoding. A seek past the frames indexed walks on from the last entry. A stream that `mp3.OpenStream` opened cannot seek.
 
+A read error or a canceled context can stop a seek. One that stops before it moves leaves the decoder as it was. One that stops partway leaves it at the frame the seek reached. The reservoir and the filterbanks keep nothing from before the seek, so the first samples from there can differ from those of a decode from the start. `Position` gives the frame's first sample, and `Stats` counts none of the frames the seek passed. The next seek that succeeds is exact again.
+
 ### Damage Counts
 
 Damage never ends a stream, and `Stats` counts how often decoding carried on past each kind of it:
