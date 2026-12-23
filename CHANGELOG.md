@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Choose the free-format table by sampling frequency by @nicholas-fedor in [#58](https://github.com/nicholas-fedor/mp3-decoder/pull/58)
 - Bound padded free-format frames by @nicholas-fedor in [#56](https://github.com/nicholas-fedor/mp3-decoder/pull/56)
 
 ## [0.2.0] - 2026-11-16
