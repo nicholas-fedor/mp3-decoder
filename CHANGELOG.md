@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep the place in the stream after a read error by @nicholas-fedor in [#68](https://github.com/nicholas-fedor/mp3-decoder/pull/68)
 - Reject a tag frame count the file cannot hold by @nicholas-fedor in [#66](https://github.com/nicholas-fedor/mp3-decoder/pull/66)
 - Ignore end tags that claim the whole file by @nicholas-fedor in [#64](https://github.com/nicholas-fedor/mp3-decoder/pull/64)
 - Keep position and samples in step after a failed seek by @nicholas-fedor in [#62](https://github.com/nicholas-fedor/mp3-decoder/pull/62)
