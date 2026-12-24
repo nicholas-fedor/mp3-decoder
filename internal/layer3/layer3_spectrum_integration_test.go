@@ -33,13 +33,55 @@ func TestSpectrumRoundTrip(t *testing.T) {
 		starts [2]int
 		quads  int
 	}{
-		{"long", layer3.GranuleInfo{BigValues: 100, TableSelect: [3]int{1, 13, 24}, Region0Count: 3, Region1Count: 2}, 44100, [2]int{16, 30}, 10},
-		{"long in region0", layer3.GranuleInfo{BigValues: 50, TableSelect: [3]int{15, 0, 0}, Region0Count: 15, Region1Count: 7}, 44100, [2]int{162, 576}, 0},
-		{"unused tables", layer3.GranuleInfo{BigValues: 40, TableSelect: [3]int{4, 14, 5}, Count1TableSelect: 1}, 48000, [2]int{4, 8}, 3},
-		{"short", layer3.GranuleInfo{BigValues: 150, TableSelect: [3]int{7, 16}, BlockType: layer3.ShortBlocks, Count1TableSelect: 1}, 32000, [2]int{36, 576}, 20},
-		{"mixed", layer3.GranuleInfo{BigValues: 288, TableSelect: [3]int{2, 31}, BlockType: layer3.ShortBlocks, MixedBlock: true}, 44100, [2]int{36, 576}, 0},
-		{"start", layer3.GranuleInfo{BigValues: 80, TableSelect: [3]int{0, 9}, BlockType: layer3.StartBlock}, 22050, [2]int{54, 576}, 5},
-		{"stop at 8 kHz", layer3.GranuleInfo{BigValues: 70, TableSelect: [3]int{11, 12}, BlockType: layer3.StopBlock}, 8000, [2]int{108, 576}, 7},
+		{
+			"long",
+			layer3.GranuleInfo{BigValues: 100, TableSelect: [3]int{1, 13, 24}, Region0Count: 3, Region1Count: 2},
+			44100,
+			[2]int{16, 30},
+			10,
+		},
+		{
+			"long in region0",
+			layer3.GranuleInfo{BigValues: 50, TableSelect: [3]int{15, 0, 0}, Region0Count: 15, Region1Count: 7},
+			44100,
+			[2]int{162, 576},
+			0,
+		},
+		{
+			"unused tables",
+			layer3.GranuleInfo{BigValues: 40, TableSelect: [3]int{4, 14, 5}, Count1TableSelect: 1},
+			48000,
+			[2]int{4, 8},
+			3,
+		},
+		{
+			"short",
+			layer3.GranuleInfo{BigValues: 150, TableSelect: [3]int{7, 16}, BlockType: layer3.ShortBlocks, Count1TableSelect: 1},
+			32000,
+			[2]int{36, 576},
+			20,
+		},
+		{
+			"mixed",
+			layer3.GranuleInfo{BigValues: 288, TableSelect: [3]int{2, 31}, BlockType: layer3.ShortBlocks, MixedBlock: true},
+			44100,
+			[2]int{36, 576},
+			0,
+		},
+		{
+			"start",
+			layer3.GranuleInfo{BigValues: 80, TableSelect: [3]int{0, 9}, BlockType: layer3.StartBlock},
+			22050,
+			[2]int{54, 576},
+			5,
+		},
+		{
+			"stop at 8 kHz",
+			layer3.GranuleInfo{BigValues: 70, TableSelect: [3]int{11, 12}, BlockType: layer3.StopBlock},
+			8000,
+			[2]int{108, 576},
+			7,
+		},
 	}
 
 	for seed, tt := range tests {

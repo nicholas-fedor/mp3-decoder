@@ -36,12 +36,30 @@ func TestDecode(t *testing.T) {
 		{"mono", mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.Mono}},
 		{"stereo", mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.Stereo}},
 		{"dual channel", mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.DualChannel}},
-		{"joint stereo from subband 4", mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.JointStereo}},
-		{"joint stereo from subband 8", mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.JointStereo, Extension: 1}},
-		{"joint stereo from subband 12", mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.JointStereo, Extension: 2}},
-		{"joint stereo from subband 16", mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.JointStereo, Extension: 3}},
-		{"MPEG-2 with a CRC", mp3test.Header{Version: mp3test.MPEG2, Layer: mp3test.Layer1, Mode: mp3test.JointStereo, Protected: true}},
-		{"mono with a CRC", mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.Mono, Protected: true}},
+		{
+			"joint stereo from subband 4",
+			mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.JointStereo},
+		},
+		{
+			"joint stereo from subband 8",
+			mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.JointStereo, Extension: 1},
+		},
+		{
+			"joint stereo from subband 12",
+			mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.JointStereo, Extension: 2},
+		},
+		{
+			"joint stereo from subband 16",
+			mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.JointStereo, Extension: 3},
+		},
+		{
+			"MPEG-2 with a CRC",
+			mp3test.Header{Version: mp3test.MPEG2, Layer: mp3test.Layer1, Mode: mp3test.JointStereo, Protected: true},
+		},
+		{
+			"mono with a CRC",
+			mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.Mono, Protected: true},
+		},
 	}
 
 	for _, tt := range tests {
@@ -110,7 +128,11 @@ func TestDecodeForbiddenAllocation(t *testing.T) {
 		var fields mp3test.Layer1Audio
 
 		fields.Allocation[0][sb] = 15
-		data, head := layer1Frame(t, mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.JointStereo, Protected: true}, &fields)
+		data, head := layer1Frame(
+			t,
+			mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.JointStereo, Protected: true},
+			&fields,
+		)
 
 		pcm := make([][2]float64, frame.MaxSamples)
 		pcm[7] = [2]float64{0.5, -0.5}
@@ -136,7 +158,11 @@ func TestDecodeUnusedScalefactor(t *testing.T) {
 		fields.Scalefactors[0][sb] = 63
 	}
 
-	data, head := layer1Frame(t, mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.Mono}, &fields)
+	data, head := layer1Frame(
+		t,
+		mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.Mono},
+		&fields,
+	)
 	pcm := make([][2]float64, frame.MaxSamples)
 
 	var decoder layer12.Decoder

@@ -32,7 +32,11 @@ func TestReadMPEG1Lengths(t *testing.T) {
 			{"long", GranuleInfo{ScalefacCompress: compress}, 11*slen[0] + 10*slen[1]},
 			{"stop block", GranuleInfo{ScalefacCompress: compress, BlockType: StopBlock}, 11*slen[0] + 10*slen[1]},
 			{"short", GranuleInfo{ScalefacCompress: compress, BlockType: ShortBlocks}, 18*slen[0] + 18*slen[1]},
-			{"mixed", GranuleInfo{ScalefacCompress: compress, BlockType: ShortBlocks, MixedBlock: true}, 17*slen[0] + 18*slen[1]},
+			{
+				"mixed",
+				GranuleInfo{ScalefacCompress: compress, BlockType: ShortBlocks, MixedBlock: true},
+				17*slen[0] + 18*slen[1],
+			},
 		}
 
 		for _, tt := range tests {

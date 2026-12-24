@@ -26,7 +26,11 @@ func TestTagSize(t *testing.T) {
 		want int
 	}{
 		{"ID3v2", slices.Concat(mp3test.ID3v2{Body: 300}.Bytes(), audio), 300 + ID3v2HeaderSize},
-		{"ID3v2 with a footer", slices.Concat(mp3test.ID3v2{Body: 300, Footer: true}.Bytes(), audio), 300 + 2*ID3v2HeaderSize},
+		{
+			"ID3v2 with a footer",
+			slices.Concat(mp3test.ID3v2{Body: 300, Footer: true}.Bytes(), audio),
+			300 + 2*ID3v2HeaderSize,
+		},
 		{"ID3v1", slices.Concat(mp3test.ID3v1(), audio), id3v1Size},
 		{"APE with a header", slices.Concat(mp3test.APE{Items: 40, Header: true}.Bytes(), audio), 40 + 2*apeFooterSize},
 		{"APE without a header", slices.Concat(mp3test.APE{Items: 40}.Bytes(), audio), 0},

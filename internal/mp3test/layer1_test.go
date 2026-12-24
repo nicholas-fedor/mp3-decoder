@@ -37,7 +37,12 @@ func TestLayer1AudioSizes(t *testing.T) {
 		// 8 allocations below subband 4 and 28 from it, then 64 scalefactors and 12 times 36 samples.
 		{"joint stereo from subband 4", Header{Version: MPEG1, Layer: Layer1, Mode: JointStereo}, 144, 144 + 64*6 + 12*36*2},
 		// 32 allocations below subband 16 and 16 from it.
-		{"joint stereo from subband 16", Header{Version: MPEG1, Layer: Layer1, Mode: JointStereo, Extension: 3}, 192, 192 + 64*6 + 12*48*2},
+		{
+			"joint stereo from subband 16",
+			Header{Version: MPEG1, Layer: Layer1, Mode: JointStereo, Extension: 3},
+			192,
+			192 + 64*6 + 12*48*2,
+		},
 	}
 
 	for _, tt := range tests {

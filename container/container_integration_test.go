@@ -66,7 +66,12 @@ func TestTaggedFile(t *testing.T) {
 		Encoder: "LAME3.100", Delay: 576, Padding: 100,
 	}
 
-	audio := slices.Concat(mp3test.Place(head.Frame(417), 36, tag.Bytes()), head.Frame(417), head.Frame(417), head.Frame(417))
+	audio := slices.Concat(
+		mp3test.Place(head.Frame(417), 36, tag.Bytes()),
+		head.Frame(417),
+		head.Frame(417),
+		head.Frame(417),
+	)
 	file := slices.Concat(
 		mp3test.ID3v2{Body: 300, Footer: true}.Bytes(), audio,
 		mp3test.APE{Items: 50, Header: true}.Bytes(), mp3test.Lyrics3(10), mp3test.ID3v1(),

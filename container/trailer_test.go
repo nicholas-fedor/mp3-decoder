@@ -35,7 +35,8 @@ func TestTrailerSize(t *testing.T) {
 			40 + 2*apeFooterSize + id3v1Size,
 		},
 		{
-			"Lyrics3, APE, then ID3v1", slices.Concat(audio, mp3test.Lyrics3(20), mp3test.APE{Items: 8}.Bytes(), mp3test.ID3v1()),
+			"Lyrics3, APE, then ID3v1",
+			slices.Concat(audio, mp3test.Lyrics3(20), mp3test.APE{Items: 8}.Bytes(), mp3test.ID3v1()),
 			20 + len(lyricsBegin) + lyricsDigits + len(lyricsEnd) + 8 + apeFooterSize + id3v1Size,
 		},
 		{"APE larger than the tail", mp3test.APE{Items: 40, Header: true}.Bytes()[apeFooterSize+20:], 40 + 2*apeFooterSize},

@@ -32,8 +32,16 @@ func TestOpenStream(t *testing.T) {
 		samples int
 	}{
 		{"frames alone", frames(stereoHead, 3), 3 * frame.MaxSamples},
-		{"an ID3v2 tag larger than a read", slices.Concat(mp3test.ID3v2{Body: 3 * readSize}.Bytes(), frames(stereoHead, 3)), 3 * frame.MaxSamples},
-		{"junk before the first frame", slices.Concat(bytes.Repeat([]byte{0xff, 0x00}, 3000), frames(stereoHead, 3)), 3 * frame.MaxSamples},
+		{
+			"an ID3v2 tag larger than a read",
+			slices.Concat(mp3test.ID3v2{Body: 3 * readSize}.Bytes(), frames(stereoHead, 3)),
+			3 * frame.MaxSamples,
+		},
+		{
+			"junk before the first frame",
+			slices.Concat(bytes.Repeat([]byte{0xff, 0x00}, 3000), frames(stereoHead, 3)),
+			3 * frame.MaxSamples,
+		},
 		{"an Info frame", slices.Concat(tag, frames(stereoHead, 3)), 3 * frame.MaxSamples},
 		{"free format", frames(freeHead, 4), 4 * frame.MaxSamples},
 	}
@@ -66,7 +74,12 @@ func TestOpenStreamErrors(t *testing.T) {
 		{bytes.NewReader(bytes.Repeat([]byte{0xff}, 5000)), ErrNoFrames, "no frames", false},
 		{bytes.NewReader(frames(stereoHead, 3)), context.Canceled, "canceled", true},
 		{iotest.ErrReader(errSource), errSource, "failing source", false},
-		{bytes.NewReader(mp3test.ID3v2{Body: 3 * readSize}.Bytes()[:100]), ErrNoFrames, "a tag longer than the stream", false},
+		{
+			bytes.NewReader(mp3test.ID3v2{Body: 3 * readSize}.Bytes()[:100]),
+			ErrNoFrames,
+			"a tag longer than the stream",
+			false,
+		},
 		{failAfter(mp3test.ID3v2{Body: 3 * readSize}.Bytes()[:100]), errSource, "failing in a tag", false},
 		{failAfter(bytes.Repeat([]byte{0xff}, 100)), errSource, "failing in a search", false},
 		{&pausingReader{Reader: bytes.NewReader(nil), pauses: maxEmptyReads}, io.ErrNoProgress, "empty reads", false},
@@ -131,16 +144,35 @@ func TestOpen(t *testing.T) {
 			3 * frame.MaxSamples, 3 * frame.MaxSamples,
 		},
 		{
-			"a tag frame with no frame count", slices.Concat(tagged(mp3test.Tag{Magic: "Info", Flags: mp3test.HasBytes, Size: 4 * 417}), frames(stereoHead, 3)),
-			3 * frame.MaxSamples, 3 * frame.MaxSamples,
+			"a tag frame with no frame count",
+			slices.Concat(tagged(mp3test.Tag{Magic: "Info", Flags: mp3test.HasBytes, Size: 4 * 417}), frames(stereoHead, 3)),
+			3 * frame.MaxSamples,
+			3 * frame.MaxSamples,
 		},
 		{
-			"encoder padding", slices.Concat(tagged(mp3test.Tag{Magic: "Info", Flags: counts, Frames: 3, Size: 4 * 417, Encoder: "LAME3.100", Delay: 576, Padding: 1000}), frames(stereoHead, 3)),
-			3*frame.MaxSamples - 576 - 1000, 3*frame.MaxSamples - 576 - 1000,
+			"encoder padding",
+			slices.Concat(
+				tagged(
+					mp3test.Tag{
+						Magic:   "Info",
+						Flags:   counts,
+						Frames:  3,
+						Size:    4 * 417,
+						Encoder: "LAME3.100",
+						Delay:   576,
+						Padding: 1000,
+					},
+				),
+				frames(stereoHead, 3),
+			),
+			3*frame.MaxSamples - 576 - 1000,
+			3*frame.MaxSamples - 576 - 1000,
 		},
 		{
-			"tags after the audio", slices.Concat(frames(stereoHead, 3), mp3test.APE{Items: 40, Header: true}.Bytes(), mp3test.ID3v1()),
-			3 * frame.MaxSamples, 3 * frame.MaxSamples,
+			"tags after the audio",
+			slices.Concat(frames(stereoHead, 3), mp3test.APE{Items: 40, Header: true}.Bytes(), mp3test.ID3v1()),
+			3 * frame.MaxSamples,
+			3 * frame.MaxSamples,
 		},
 		{
 			"a footer that claims more than the file",
@@ -214,7 +246,12 @@ func TestOpenErrors(t *testing.T) {
 		{&failingSeeker{Reader: bytes.NewReader(long), seeks: 2}, errSource, "the seek to the start", false},
 		{&failingSeeker{Reader: bytes.NewReader(long), seeks: 3}, errSource, "the seek back after the walk", false},
 		{&failingReader{Reader: bytes.NewReader(long), reads: 100}, errSource, "the read of the tail", false},
-		{&failingReader{Reader: bytes.NewReader(long), reads: len(long) + readSize + 100}, errSource, "a read in the walk", false},
+		{
+			&failingReader{Reader: bytes.NewReader(long), reads: len(long) + readSize + 100},
+			errSource,
+			"a read in the walk",
+			false,
+		},
 		{&pausingReader{Reader: bytes.NewReader(long), pauses: maxEmptyReads}, io.ErrNoProgress, "empty reads", false},
 		{bytes.NewReader(bytes.Repeat([]byte{0xff}, 5000)), ErrNoFrames, "no frames", false},
 		{bytes.NewReader(long), context.Canceled, "canceled", true},
@@ -306,7 +343,11 @@ func TestReadEnds(t *testing.T) {
 	}{
 		{"an ID3v1 trailer", slices.Concat(frames(stereoHead, 3), mp3test.ID3v1()), 3 * frame.MaxSamples},
 		{"a frame cut short", slices.Concat(frames(stereoHead, 3), frames(stereoHead, 1)[:200]), 4 * frame.MaxSamples},
-		{"a frame cut in its side information", slices.Concat(frames(stereoHead, 3), frames(stereoHead, 1)[:35]), 3 * frame.MaxSamples},
+		{
+			"a frame cut in its side information",
+			slices.Concat(frames(stereoHead, 3), frames(stereoHead, 1)[:35]),
+			3 * frame.MaxSamples,
+		},
 		{"another stream", slices.Concat(frames(stereoHead, 3), frames(lsfHead, 3)), 3 * frame.MaxSamples},
 	}
 
@@ -326,7 +367,10 @@ func TestReadEnds(t *testing.T) {
 	t.Run("a frame that fails to decode", func(t *testing.T) {
 		t.Parallel()
 
-		decoder, err := OpenStream(t.Context(), bytes.NewReader(slices.Concat(frames(stereoHead, 2), broken, frames(stereoHead, 2))))
+		decoder, err := OpenStream(
+			t.Context(),
+			bytes.NewReader(slices.Concat(frames(stereoHead, 2), broken, frames(stereoHead, 2))),
+		)
 		require.NoError(t, err)
 
 		read, err := decoder.Read(make([][2]float64, 2*frame.MaxSamples))

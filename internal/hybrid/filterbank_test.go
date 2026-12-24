@@ -49,7 +49,16 @@ const (
 var update = flag.Bool("update", false, "rewrite the generated tables from their closed forms")
 
 // publishedAlias holds the published alias reduction coefficients C[i].
-var publishedAlias = [aliasButterflies]string{"-0.6", "-0.535", "-0.33", "-0.185", "-0.095", "-0.041", "-0.0142", "-0.0037"}
+var publishedAlias = [aliasButterflies]string{
+	"-0.6",
+	"-0.535",
+	"-0.33",
+	"-0.185",
+	"-0.095",
+	"-0.041",
+	"-0.0142",
+	"-0.0037",
+}
 
 // blocks holds a block of each kind.
 var blocks = []Block{
@@ -108,7 +117,14 @@ func TestHybridTables(t *testing.T) {
 
 	for i := range shortStep {
 		assert.InDelta(t, math.Sin(math.Pi/12*(float64(i)+0.5)), shortWindow[i], 1e-15, "sample %d", i)
-		assert.InDelta(t, 1, shortWindow[i]*shortWindow[i]+shortWindow[i+shortStep]*shortWindow[i+shortStep], 1e-15, "sample %d", i)
+		assert.InDelta(
+			t,
+			1,
+			shortWindow[i]*shortWindow[i]+shortWindow[i+shortStep]*shortWindow[i+shortStep],
+			1e-15,
+			"sample %d",
+			i,
+		)
 	}
 
 	for _, transform := range []cosineTransform{longTransform, shortTransform} {
@@ -197,7 +213,11 @@ func randomLines(rng *rand.Rand) [granuleLines]float64 {
 }
 
 // transformOracle transforms a granule by the published formulas, keeping its own overlap.
-func transformOracle(overlap *[Subbands][Samples]float64, lines [granuleLines]float64, block Block) [Samples][Subbands]float64 {
+func transformOracle(
+	overlap *[Subbands][Samples]float64,
+	lines [granuleLines]float64,
+	block Block,
+) [Samples][Subbands]float64 {
 	cs, ca := aliasOracle()
 
 	for boundary := 1; boundary < block.Long; boundary++ {
@@ -382,19 +402,38 @@ func hybridSource(t *testing.T, out *tables) []byte {
 	row(out.shortWindow[:])
 	b.WriteString("}\n\n")
 	transform := func(name, size, pairSize string, terms int, scale, split, cosines []float64) {
-		fmt.Fprintf(&b, "// %sScale holds 1/(2 cos(π(2k+1)/%d)) for each line of the %s block IMDCT, rounded to the\n", name, 8*terms, name)
+		fmt.Fprintf(
+			&b,
+			"// %sScale holds 1/(2 cos(π(2k+1)/%d)) for each line of the %s block IMDCT, rounded to the\n",
+			name,
+			8*terms,
+			name,
+		)
 		b.WriteString("// nearest float64.\n")
 		fmt.Fprintf(&b, "var %sScale = [2 * %s]float64{\n", name, size)
 		row(scale)
 		b.WriteString("}\n\n")
-		fmt.Fprintf(&b, "// %sSplit holds 1/(2 cos(π(2k+1)/%d)) for each difference of the %s block IMDCT, rounded\n", name, 4*terms, name)
+		fmt.Fprintf(
+			&b,
+			"// %sSplit holds 1/(2 cos(π(2k+1)/%d)) for each difference of the %s block IMDCT, rounded\n",
+			name,
+			4*terms,
+			name,
+		)
 		b.WriteString("// to the nearest float64.\n")
 		fmt.Fprintf(&b, "var %sSplit = [%s]float64{\n", name, size)
 		row(split)
 		b.WriteString("}\n\n")
 		pairs := terms / 2
 
-		fmt.Fprintf(&b, "// %sCosines holds cos(π m(2k+1)/%d) of the %d-point DCTs of the %s block IMDCT for k\n", name, 2*terms, terms, name)
+		fmt.Fprintf(
+			&b,
+			"// %sCosines holds cos(π m(2k+1)/%d) of the %d-point DCTs of the %s block IMDCT for k\n",
+			name,
+			2*terms,
+			terms,
+			name,
+		)
 		fmt.Fprintf(&b, "// below %d, at %d*m+k, rounded to the nearest float64.\n", pairs, pairs)
 		fmt.Fprintf(&b, "var %sCosines = [%s * %s]float64{\n", name, size, pairSize)
 

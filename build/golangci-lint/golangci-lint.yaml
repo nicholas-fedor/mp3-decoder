@@ -48,12 +48,26 @@ linters:
   settings:
     depguard:
       rules:
-        # The decoder imports only the standard library and itself, and its tests testify, so
-        # it adds nothing to the module graph of a program that uses it.
+        # Production code imports only the standard library and this module, so a program that
+        # uses the decoder links nothing else.
         standalone:
           list-mode: strict
           files:
             - $all
+            - "!$test"
+            - "!**/internal/generated/*.go"
+          allow:
+            - $gostd
+            - github.com/nicholas-fedor/mp3-decoder
+          deny:
+            - pkg: github.com/nicholas-fedor/mp3-decoder/internal/generated
+              desc: only tests import it, since it imports testify
+        # Tests may also import testify, and so may internal/generated, which only tests use.
+        tests:
+          list-mode: strict
+          files:
+            - $test
+            - "**/internal/generated/*.go"
           allow:
             - $gostd
             - github.com/nicholas-fedor/mp3-decoder
@@ -1574,18 +1588,13 @@ linters:
     importas:
       # Do not allow unaliased imports of aliased packages.
       # Default: false
-      #
-      # This cannot be true here. encoding/json/v2 declares `package json`, so
-      # an unaliased import of it has to be referenced as `v2`, which does not
-      # exist. gofmt already inserts an alias for that mismatch; turning this on
-      # makes the fixer strip it and rename the reference, which does not compile.
       no-unaliased: false
       # Do not allow non-required aliases.
       # Default: false
       no-extra-aliases: true
       # List of aliases.
       # Default: []
-      alias:
+      alias: []
         #     # Using `servingv1` alias for `knative.dev/serving/pkg/apis/serving/v1` package.
         #     - pkg: knative.dev/serving/pkg/apis/serving/v1
         #       alias: servingv1
@@ -1602,15 +1611,6 @@ linters:
         #     # Multiple packages can use an empty alias.
         #     - pkg: errors
         #       alias: ""
-        - pkg: github.com/gofiber/fiber/v3
-          alias: fiber
-        - pkg: github.com/mdp/qrterminal/v3
-          alias: qrterminal
-        # The path ends in v2 but the package clause is json, so the alias
-        # says which identifier to use instead of leaving the reader to
-        # assume the path.
-        - pkg: encoding/json/v2
-          alias: json
 
     inamedparam:
       # Skips check for interface methods with only a single parameter.
@@ -3947,8 +3947,11 @@ formatters:
   # Enable specific formatter.
   # Default: [] (uses standard Go formatting)
   enable:
+    - gci
+    - gofmt
     - gofumpt
     - goimports
+    - golines
 
   # Formatters settings.
   settings:
@@ -4022,12 +4025,12 @@ formatters:
         - github.com/nicholas-fedor/mp3-decoder
 
     golines:
-      # Target maximum line length.
+      # Target maximum line length, the same as for lll.
       # Default: 100
-      max-len: 100
-      # Length of a tabulation.
+      max-len: 120
+      # Length of a tabulation, the same as for lll.
       # Default: 4
-      tab-len: 4
+      tab-len: 1
       # Shorten single-line comments.
       # Default: false
       shorten-comments: false

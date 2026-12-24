@@ -30,7 +30,11 @@ func BenchmarkDecode(b *testing.B) {
 			}
 		}
 
-		frames[at], head = layer1Frame(b, mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.Stereo}, &fields)
+		frames[at], head = layer1Frame(
+			b,
+			mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Mode: mp3test.Stereo},
+			&fields,
+		)
 	}
 
 	var decoder layer12.Decoder

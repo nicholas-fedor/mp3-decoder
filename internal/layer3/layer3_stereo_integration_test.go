@@ -28,7 +28,13 @@ func TestStereoIntensityFrame(t *testing.T) {
 	t.Parallel()
 
 	edges := [23]int{0, 4, 8, 12, 16, 20, 24, 30, 36, 44, 52, 62, 74, 90, 110, 134, 162, 196, 238, 288, 342, 418, 576}
-	head := frame.Header{SampleRate: 44100, Version: frame.MPEG1, Layer: frame.Layer3, Mode: frame.JointStereo, Extension: 3}
+	head := frame.Header{
+		SampleRate: 44100,
+		Version:    frame.MPEG1,
+		Layer:      frame.Layer3,
+		Mode:       frame.JointStereo,
+		Extension:  3,
+	}
 	rng := rand.New(rand.NewPCG(17, 18))
 
 	var (
@@ -39,7 +45,12 @@ func TestStereoIntensityFrame(t *testing.T) {
 	)
 
 	side.Granules[0][0] = layer3.GranuleInfo{BigValues: 288, TableSelect: [3]int{15, 15, 15}, GlobalGain: 210}
-	side.Granules[0][1] = layer3.GranuleInfo{BigValues: 18, TableSelect: [3]int{1, 1, 1}, GlobalGain: 210, ScalefacCompress: 15}
+	side.Granules[0][1] = layer3.GranuleInfo{
+		BigValues:        18,
+		TableSelect:      [3]int{1, 1, 1},
+		GlobalGain:       210,
+		ScalefacCompress: 15,
+	}
 
 	positions := randomScalefactors(rng, slens[15])
 	writers[1].MPEG1Scalefactors(&mp3test.Granule{ScalefacCompress: 15}, [4]bool{}, &positions)

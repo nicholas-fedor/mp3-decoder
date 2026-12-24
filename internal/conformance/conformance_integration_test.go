@@ -145,8 +145,14 @@ func measure(t *testing.T, dir string, stream conformance.Stream) outcome {
 	require.NoError(t, err)
 
 	found := outcome{
-		opening: nil, failure: nil, features: survey(data), stream: stream, differences: make([][]conformance.Difference, len(stream.References)),
-		refusals: make([]error, len(stream.References)), failed: 0, digest: [sha256.Size]byte{},
+		opening:     nil,
+		failure:     nil,
+		features:    survey(data),
+		stream:      stream,
+		differences: make([][]conformance.Difference, len(stream.References)),
+		refusals:    make([]error, len(stream.References)),
+		failed:      0,
+		digest:      [sha256.Size]byte{},
 	}
 
 	var decoded [][2]float64
