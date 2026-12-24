@@ -134,8 +134,8 @@ func (s *Spectrum) scale(dst *[granuleLines]float64, from, to, quarters int) {
 // gain returns 2^(e/4).
 //
 // The result is exact. It is 2^(r/4) for the remainder r times a power of two built from its bits. An
-// exponent from the side information and scalefactors lies between -1298 and 45, so the power of
-// two lies between 2^-325 and 2^11 and is never subnormal.
+// exponent from the side information and scalefactors lies between -390 and 45, so the power of
+// two lies between 2^-98 and 2^11 and is never subnormal.
 //
 // Parameters:
 //   - quarters: the exponent e.
@@ -143,7 +143,7 @@ func (s *Spectrum) scale(dst *[granuleLines]float64, from, to, quarters int) {
 // Returns:
 //   - float64: the gain.
 func gain(quarters int) float64 {
-	biased := uint64(quarters>>2 + exponentBias) //nolint:gosec // It lies between 698 and 1034.
+	biased := uint64(quarters>>2 + exponentBias) //nolint:gosec // It lies between 925 and 1034.
 
 	return float64(quarterPowers[quarters&(quarterSteps-1)] * math.Float64frombits(biased<<mantissaBits))
 }

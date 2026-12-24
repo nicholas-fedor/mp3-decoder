@@ -149,7 +149,7 @@ The encoder delay and padding come from the LAME extension of any encoder, as mp
 
 #### End-of-Stream Tags
 
-`container.TrailerSize` removes ID3v1, APEv2 and Lyrics3 v2.00 tags from the end of a stream in any order. Taggers write APEv2 before ID3v1, so a search for APEv2 only at the very end, as FFmpeg does, would miss it.
+`container.TrailerSize` removes ID3v1, APEv2 and Lyrics3 v2.00 tags from the end of a stream in any order. Taggers write APEv2 before ID3v1, so a search for APEv2 only at the very end would miss it.
 
 Cover art can make an APEv2 tag larger than the bytes searched, so the size in its footer is taken even when it reaches past them. A damaged footer can claim the whole file or more. `mp3.Open` then ignores the tags and decodes to the file's end. FFmpeg ignores such an APEv2 tag too.
 
@@ -251,7 +251,7 @@ The linbits and signs of a pair follow its code word and take 28 bits at most. O
 
 #### Edges
 
-Each sampling frequency has one entry that holds its rate, the first line of each long band and the first line of each short band within a window. Edges serve every stage that uses them. Region boundaries index them directly, and a band's lines run from one edge to the next. The edges are `int`, so they index the values without conversions. One frequency's entry takes 296 bytes, and a stream uses only one.
+Each sampling frequency has one entry that holds its rate, the first line of each long band and the first line of each short band within a window. Edges serve every stage that uses them. Region boundaries index them directly, and a band's lines run from one edge to the next. The edges are `int`, so they index the values without conversions. One frequency's entry takes 304 bytes on a 64-bit machine, and a stream uses only one.
 
 #### Sources
 
@@ -294,7 +294,7 @@ Mixed blocks scale their lines as long bands up to where short band 3 starts, an
 
 #### Exact Tables
 
-sign(v) |v|^(4/3) comes from a table of every value from -8206 to 8206, and 2^(e/4) from one of the four powers 2^(r/4) times a power of two. Both tables are generated from closed forms computed to 256 bits with `math/big`, then rounded to the nearest float64. The power of two is built from its exponent bits, which is exact for every gain the side information can give, from 2^-325 to 2^11. So no transcendental function runs while decoding, and the result is the same on every architecture.
+sign(v) |v|^(4/3) comes from a table of every value from -8206 to 8206, and 2^(e/4) from one of the four powers 2^(r/4) times a power of two. Both tables are generated from closed forms computed to 256 bits with `math/big`, then rounded to the nearest float64. The power of two is built from its exponent bits. That is exact for every power the side information and scalefactors can give, from 2^-98 to 2^11. So no transcendental function runs while decoding, and the result is the same on every architecture.
 
 With both signs in the table, each line takes one lookup and one product. A branch on the sign would often be mispredicted, as [Linbits and Signs](#linbits-and-signs) explains.
 
@@ -598,7 +598,7 @@ An encoder adds samples at the start of a stream, its delay, and pads the last f
 | At the end, with the tag's frame count | Every sample from the padding less 529 before the counted frames end, since decoding stops there | The padding less 529, before the counted frames end | The padding less 529, before the counted frames end |
 | At the end, without a frame count | None, and none at the start either | None | None |
 
-The decoder follows FFmpeg, whose frames past the count still play, so a stream that runs on past its tag's count loses no audio. mpg123's gapless output of each tagged fixture is exactly the samples of every frame less those, and each fixture decodes to exactly the 0.5 s its encoder took in.
+The decoder follows FFmpeg, whose frames past the count still play, so a stream that runs on past its tag's count loses no audio. mpg123's gapless output of each fixture with a tag frame is exactly the samples of every frame less those. Each of these fixtures decodes to exactly the 0.5 s its encoder took in.
 
 ### Seeking
 
@@ -607,7 +607,7 @@ The decoder follows FFmpeg, whose frames past the count still play, so a stream 
 - Its main data may begin up to 511 bytes back in MPEG-1, and 255 bytes back at the lower sampling frequencies.
 - The hybrid filterbank's overlap and the polyphase synthesis carry samples of each granule into the next two.
 
-So decoding starts afresh enough frames earlier to cover both. In Layers I and II only the synthesis reaches back. It carries each set of 32 subband samples into the output of the next 15. A Layer I frame holds 12 sets, so decoding starts 2 frames before the target's frame. A Layer II frame holds 36, so it starts 1 frame before. In Layer III the reservoir sets the count. The first frames must fill the bit reservoir that far even when they are the smallest frames the stream could hold. Those are frames at its lowest bitrate with a CRC and two channels. The frames of the two granules before the target's frame follow. Each stage keeps only this bounded past. The synthesis also sums its values in the same order wherever its ring buffer stands. So from the target's frame on, the state is the one a decode from the start reaches. The frames decoded first may give silence, and their samples are dropped. `frame.Header.Preroll` gives the count from a stream's header, so a player that opens a file partway through, at a byte offset, can start that many frames before the sample it wants too. A frame in that span that fails to decode adds no main data to the reservoir, and neither does a free-format frame with no room for any. The frames after it may then decode otherwise than from the start.
+So decoding starts afresh enough frames earlier to cover both. In Layers I and II only the synthesis reaches back. It carries each set of 32 subband samples into the output of the next 15. A Layer I frame holds 12 sets, so decoding starts 2 frames before the target's frame. A Layer II frame holds 36, so it starts 1 frame before. In Layer III the reservoir sets the count. The first frames must fill the bit reservoir that far even when they are the smallest frames the stream could hold. Those are frames at its lowest bitrate with a CRC and two channels. The frames of the two granules before the target's frame follow. Each stage keeps only this bounded past. The synthesis also sums its values in the same order wherever its ring buffer stands. So from the target's frame on, the state is the one a decode from the start reaches. The frames decoded first may give silence, and their samples are dropped. `frame.Header.Preroll` gives the count from a stream's header, so a player that opens a file partway through, at a byte offset, can start that many frames before the sample it wants too. A frame in that span that fails to decode reaches neither the reservoir nor the filterbanks. A free-format frame with no room for main data adds nothing to the reservoir. In both cases, the frames after it can differ from those of a decode from the start.
 
 | Stream | Smallest frame's main data | Frames for the reservoir | Frames for the filterbanks | Frames decoded first |
 | --- | --- | --- | --- | --- |

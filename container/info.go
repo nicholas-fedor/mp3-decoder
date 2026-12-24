@@ -148,9 +148,11 @@ func (i Info) OffsetAt(fraction float64, size int64) (int64, bool) {
 	return int64(offset), true
 }
 
-// Samples returns the number of samples per channel the stream decodes to.
+// Samples returns the number of samples per channel in the stream, according to the tag.
 //
-// With the encoder delay and padding known, it counts only the encoded audio.
+// With the encoder delay and padding known, it counts only the encoded audio. The tag's frame count
+// is not checked against the stream, so a damaged or forged tag can give a number that is far too
+// large.
 //
 // Parameters:
 //   - head: the header of the tag's frame.

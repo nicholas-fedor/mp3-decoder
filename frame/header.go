@@ -265,6 +265,10 @@ func (h Header) MinSize() int {
 // the smallest frames the stream could hold. The filterbanks carry samples of each granule into
 // the next two, so the two granules before the frame must also decode from their own main data.
 //
+// The count can fall short when one of the frames decoded first fails to decode, or when free-format
+// frames hold no main data. For a free-format header that [Find] has not measured, it assumes
+// that each frame holds 1 byte of main data, so it can be far larger than needed.
+//
 // Returns:
 //   - int: the number of frames.
 func (h Header) Preroll() int {

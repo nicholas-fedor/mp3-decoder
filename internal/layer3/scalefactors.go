@@ -264,7 +264,7 @@ func (s *Scalefactors) readMPEG1(stream *bits.Reader, side *SideInfo, gr, ch int
 //   - width: the width of each scalefactor in bits, where 0 sends none and reads 0.
 func (s *Scalefactors) readRun(stream *bits.Reader, from, to, width int) {
 	for at := from; at < to; at++ {
-		s.values[at] = uint8(stream.Read(width)) //nolint:gosec // A scalefactor is at most 4 bits wide.
+		s.values[at] = uint8(stream.Read(width)) //nolint:gosec // A scalefactor is at most 5 bits wide.
 		s.widest[at] = 1<<width - 1
 	}
 }
