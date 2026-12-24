@@ -105,6 +105,19 @@ func TestSourceDiscard(t *testing.T) {
 	assert.Empty(t, s.bytes())
 }
 
+// TestSourceHolds checks that a file holds the bytes up to its end and no more, and that a stream
+// without a known end may hold any count.
+func TestSourceHolds(t *testing.T) {
+	t.Parallel()
+
+	file := source{file: bytes.NewReader(nil), passed: 150, end: 200}
+	assert.True(t, file.holds(50))
+	assert.False(t, file.holds(51))
+
+	stream := source{passed: 150}
+	assert.True(t, stream.holds(51))
+}
+
 // TestAudioEnd checks where the audio of a file ends, before whole tags and with damaged ones.
 func TestAudioEnd(t *testing.T) {
 	t.Parallel()
