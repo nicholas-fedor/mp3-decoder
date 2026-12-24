@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Correct doc comments and design notes by @nicholas-fedor in [#82](https://github.com/nicholas-fedor/mp3-decoder/pull/82)
 - Decode the signs of Layer III values without branches by @nicholas-fedor in [#76](https://github.com/nicholas-fedor/mp3-decoder/pull/76)
 - Scan for gosec findings with the lint config by @nicholas-fedor in [#26](https://github.com/nicholas-fedor/mp3-decoder/pull/26)
 
