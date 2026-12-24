@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- Enforce the import and formatting rules in the lint config by @nicholas-fedor in [#80](https://github.com/nicholas-fedor/mp3-decoder/pull/80)
 - Keep task fuzz from stalling while it shrinks inputs by @nicholas-fedor in [#78](https://github.com/nicholas-fedor/mp3-decoder/pull/78)
 - Update codecov/codecov-action action to v7.2.0 by @renovate[bot] in [#72](https://github.com/nicholas-fedor/mp3-decoder/pull/72)
 - Resolve golangci-lint findings by @nicholas-fedor in [#54](https://github.com/nicholas-fedor/mp3-decoder/pull/54)
