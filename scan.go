@@ -108,8 +108,8 @@ func (s *scanner) frame(ctx context.Context) (frame.Header, []byte, bool, error)
 
 	data = data[:min(len(data), size)]
 
-	// Only a frame cut short ends the stream. A whole one can lack room for what comes before its audio
-	// data too, since every frame of a free-format stream has the size of the first.
+	// Only a frame cut short ends the stream. A whole free-format frame can be too small to reach its
+	// audio data too.
 	if len(data) < size && len(data) < head.DataAt() {
 		return frame.Header{}, nil, false, io.EOF
 	}

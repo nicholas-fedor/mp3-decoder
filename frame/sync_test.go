@@ -86,8 +86,8 @@ func TestFind(t *testing.T) {
 	}
 }
 
-// TestFindFreeFormat checks that Find measures free-format frames of each padding and slot size,
-// and that the measured bitrate gives the frame sizes back.
+// TestFindFreeFormat checks that Find measures free-format frames of each padding and slot size, down
+// to frames that hold only a header, and that the measured bitrate gives the frame sizes back.
 func TestFindFreeFormat(t *testing.T) {
 	t.Parallel()
 
@@ -106,6 +106,7 @@ func TestFindFreeFormat(t *testing.T) {
 			"Layer I header off the slot grid",
 			slices.Concat(offGrid(), padded(layer1FreeHead).Frame(100), layer1FreeHead.Frame(96)), 96,
 		},
+		{"only a header", slices.Repeat(freeHead.Bytes(), 3), HeaderSize},
 		{"largest unpadded", slices.Repeat(freeHead.Frame(MaxSize-1), 3), MaxSize - 1},
 		{"largest padded", slices.Repeat(padded(freeHead).Frame(MaxSize), 3), MaxSize},
 		{"largest unpadded in Layer I", slices.Repeat(layer1FreeHead.Frame(MaxSize-layer1Slot), 3), MaxSize - layer1Slot},

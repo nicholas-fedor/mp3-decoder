@@ -131,6 +131,8 @@ So it accepts these, which a stricter reading would reject:
 
 A free-format header gives no frame size. `Find` measures it from the next two headers. Two headers must follow at one spacing plus each frame's padding. The returned header then carries the bitrate that spacing gives, so its `Size` works like any other.
 
+The search for the next header starts right after the frame's own header, as in minimp3. A frame can be too small for its CRC or side information, as [Frame Decoding](#frame-decoding) describes. A search that started past them would measure such a frame at a multiple of its size.
+
 A frame holds at most 3460 bytes, as in mpg123. `Find` applies that limit to a stream's padded frames even when the frames it measures are not padded, since a later one may be. No frame at a fixed bitrate reaches 3460 bytes, so `frame.MaxSize` bounds every frame.
 
 The decoder gives every frame of a free-format stream the bitrate measured at its first frame. mpg123 decodes free format, though in Layer II it takes the wrong allocation table at 32 and 44.1 kHz, as [Choosing a Table](#choosing-a-table) shows. FFmpeg n9.1 refuses to open any free-format fixture.
@@ -568,7 +570,7 @@ The walk also fills the frame index that [Seeking](#seeking) uses. `mp3.OpenStre
 
 A frame that holds a value no encoder writes fails to decode. In Layer III that is a value of its side information, and in Layer I it is the forbidden allocation. It gives silence in its place, as mpg123 fills such a frame with zeros. Every frame then keeps its samples, so `Len`, positions and seeks stay exact after damage.
 
-A whole Layer III frame too small for its side information fails to decode too. Only free format can hold one. Its frames keep the size of the first, though a later one may add a channel or a CRC. mpg123 rejects the header of such a frame and resyncs. Here the frame gives silence, and the bit reservoir keeps the main data before it. A Layer I or Layer II frame too small for its CRC still decodes, with zeros for its audio data. It adds no sound of its own, but the synthesis can carry the end of the frame before it into its output. Its CRC counts as a mismatch.
+A whole Layer III frame too small for its side information fails to decode too. Only free format can hold one, since a frame at any fixed bitrate has room for its side information. mpg123 rejects the header of such a frame and resyncs. Here the frame gives silence, and the bit reservoir keeps the main data before it. A Layer I or Layer II frame too small for its CRC still decodes, with zeros for its audio data. It adds no sound of its own, but the synthesis can carry the end of the frame before it into its output. Its CRC counts as a mismatch.
 
 The hybrid filterbank takes the block of each granule from Layer III: every subband long, with the normal, start or stop window, for long blocks, none for short blocks, and those below where short band 3 starts for mixed blocks.
 

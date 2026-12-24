@@ -148,14 +148,15 @@ func TestStatsTinyFrames(t *testing.T) {
 	before := bytes.Repeat(mono.Frame(14), 3)
 	after := mp3test.Place(mono.Frame(14), frame.HeaderSize, mono.SideInfo(&mp3test.SideInfo{MainDataBegin: 3}))
 
-	// headers builds a stream of 7 frames that hold only a header, of which the fourth claims a CRC.
-	headers := func(layer uint32) []byte {
+	// headers builds a stream of frames that hold only a header. One frame claims a CRC, with count
+	// frames before it and 3 after it.
+	headers := func(layer uint32, count int) []byte {
 		head := mp3test.Header{Version: mp3test.MPEG1, Layer: layer}
-		plain := bytes.Repeat(head.Bytes(), 3)
+		plain := head.Bytes()
 
 		head.Protected = true
 
-		return slices.Concat(plain, head.Bytes(), plain)
+		return slices.Concat(bytes.Repeat(plain, count), head.Bytes(), bytes.Repeat(plain, 3))
 	}
 
 	// tests holds streams with one frame that is too small. An underflow would mean that the frame
@@ -167,8 +168,14 @@ func TestStatsTinyFrames(t *testing.T) {
 	}{
 		{"a second channel", slices.Concat(before, stereo.Frame(14), after), mp3.Stats{Frames: 5, Undecodable: 1}},
 		{"a CRC", slices.Concat(before, protected.Frame(14), after), mp3.Stats{Frames: 5, CRCMismatches: 1, Undecodable: 1}},
-		{"a Layer I CRC", headers(mp3test.Layer1), mp3.Stats{Frames: 7, CRCMismatches: 1}},
-		{"a Layer II CRC", headers(mp3test.Layer2), mp3.Stats{Frames: 7, CRCMismatches: 1}},
+		{"a Layer I CRC", headers(mp3test.Layer1, 3), mp3.Stats{Frames: 7, CRCMismatches: 1}},
+		{"a Layer II CRC", headers(mp3test.Layer2, 3), mp3.Stats{Frames: 7, CRCMismatches: 1}},
+		{"the first frame", slices.Concat(stereo.Frame(14), before, after), mp3.Stats{Frames: 5, Undecodable: 1}},
+		{"a CRC in the first frame", headers(mp3test.Layer1, 0), mp3.Stats{Frames: 4, CRCMismatches: 1}},
+		{
+			"the first frame after junk", slices.Concat(before, []byte("junk!"), stereo.Frame(14), before),
+			mp3.Stats{Frames: 7, Resyncs: 1, Undecodable: 1},
+		},
 		{"the last frame", slices.Concat(before, stereo.Frame(14)), mp3.Stats{Frames: 4, Undecodable: 1}},
 		{"the last frame cut short", slices.Concat(before, stereo.Frame(13)), mp3.Stats{Frames: 3}},
 	}
