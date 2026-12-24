@@ -109,13 +109,16 @@ tasks:
     desc: "Run fuzz targets for 30s each, or FUZZTIME=<duration> to override"
     # go test fuzzes one target in one package per run, so the loop lists each package's fuzz
     # targets and runs them one at a time, anchored so that one name cannot match another.
+    #
+    # Go shrinks each input that reaches new code, for up to a minute by default. Long inputs then keep
+    # every worker shrinking, and hardly any new input runs. Each input gets 10 tries instead.
     cmds:
       - |
         set -eu
         for pkg in {{.PKGS}}; do
           for target in $(go test -list '^Fuzz' "$pkg" | grep '^Fuzz' || true); do
             echo "fuzzing $pkg $target"
-            go test -run='^$' -fuzz="^${target}\$" -fuzztime={{.FUZZTIME | default "30s"}} "$pkg"
+            go test -run='^$' -fuzz="^${target}\$" -fuzztime={{.FUZZTIME | default "30s"}} -fuzzminimizetime=10x "$pkg"
           done
         done
 
