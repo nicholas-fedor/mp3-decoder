@@ -104,9 +104,23 @@ func TestAllocationFor(t *testing.T) {
 			highest := chosen[at][mono][len(bitrates)-1]
 
 			for index, bitrate := range bitrates {
-				head := frame.Header{SampleRate: rate, Bitrate: 1000 * bitrate, Version: frame.MPEG1, Layer: frame.Layer2, Mode: mode}
+				head := frame.Header{
+					SampleRate: rate,
+					Bitrate:    1000 * bitrate,
+					Version:    frame.MPEG1,
+					Layer:      frame.Layer2,
+					Mode:       mode,
+				}
 
-				assert.Equal(t, chosen[at][mono][index], subbandsOf(allocationFor(head)), "%d Hz, %v, %d kbit/s", rate, mode, bitrate)
+				assert.Equal(
+					t,
+					chosen[at][mono][index],
+					subbandsOf(allocationFor(head)),
+					"%d Hz, %v, %d kbit/s",
+					rate,
+					mode,
+					bitrate,
+				)
 
 				head.Free = true
 				assert.Equal(t, highest, subbandsOf(allocationFor(head)), "free format, %d Hz, %v, %d kbit/s", rate, mode, bitrate)
@@ -114,7 +128,13 @@ func TestAllocationFor(t *testing.T) {
 		}
 	}
 
-	lower := frame.Header{SampleRate: 24000, Bitrate: 160000, Version: frame.MPEG2, Layer: frame.Layer2, Mode: frame.Stereo}
+	lower := frame.Header{
+		SampleRate: 24000,
+		Bitrate:    160000,
+		Version:    frame.MPEG2,
+		Layer:      frame.Layer2,
+		Mode:       frame.Stereo,
+	}
 	assert.Equal(t, lowerRateAllocation, allocationFor(lower))
 }
 

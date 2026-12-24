@@ -71,7 +71,13 @@ func lookupSource(t *testing.T, built lookups) []byte {
 
 	b.WriteString("}\n\n")
 	b.WriteString("// count1ALookup places count1 table A's decode table.\n")
-	fmt.Fprintf(&b, "var count1ALookup = lookupRef{%d, %d, %d}\n", built.count1A.offset, built.count1A.root, built.count1A.linbits)
+	fmt.Fprintf(
+		&b,
+		"var count1ALookup = lookupRef{%d, %d, %d}\n",
+		built.count1A.offset,
+		built.count1A.root,
+		built.count1A.linbits,
+	)
 
 	return generated.Source(t, "huffman", b.Bytes())
 }

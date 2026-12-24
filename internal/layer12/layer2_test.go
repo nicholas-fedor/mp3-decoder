@@ -88,7 +88,13 @@ func TestDecodeLayer2(t *testing.T) {
 func TestDecodeLayer2CRC(t *testing.T) {
 	t.Parallel()
 
-	head := mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer2, Bitrate: 8, Mode: mp3test.JointStereo, Protected: true}
+	head := mp3test.Header{
+		Version:   mp3test.MPEG1,
+		Layer:     mp3test.Layer2,
+		Bitrate:   8,
+		Mode:      mp3test.JointStereo,
+		Protected: true,
+	}
 	data, parsed, _ := layer2Frame(t, head, rand.New(rand.NewPCG(3, 4)))
 
 	broken := slices.Clone(data)

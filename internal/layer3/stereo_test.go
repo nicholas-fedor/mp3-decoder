@@ -134,7 +134,13 @@ func TestStereo(t *testing.T) {
 func TestStereoBands(t *testing.T) {
 	t.Parallel()
 
-	head := frame.Header{SampleRate: 44100, Version: frame.MPEG1, Layer: frame.Layer3, Mode: frame.JointStereo, Extension: 3}
+	head := frame.Header{
+		SampleRate: 44100,
+		Version:    frame.MPEG1,
+		Layer:      frame.Layer3,
+		Mode:       frame.JointStereo,
+		Extension:  3,
+	}
 
 	var left, right [granuleLines]float64
 
@@ -169,7 +175,13 @@ func TestStereoBands(t *testing.T) {
 func TestStereoLowerTopBands(t *testing.T) {
 	t.Parallel()
 
-	head := frame.Header{SampleRate: 22050, Version: frame.MPEG2, Layer: frame.Layer3, Mode: frame.JointStereo, Extension: 1}
+	head := frame.Header{
+		SampleRate: 22050,
+		Version:    frame.MPEG2,
+		Layer:      frame.Layer3,
+		Mode:       frame.JointStereo,
+		Extension:  1,
+	}
 	factors := &Scalefactors{}
 
 	// Band 20 holds position 3, whose odd value scales the left channel by 2^(-2/4).

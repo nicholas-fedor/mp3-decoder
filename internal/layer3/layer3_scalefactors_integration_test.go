@@ -233,7 +233,13 @@ func roundTrip(t *testing.T, rng *rand.Rand, kinds [2]block, compress int, reuse
 
 // assertScalefactors checks that read scalefactors hold the raw ones of a kind of block, and 0 for
 // the last band.
-func assertScalefactors(t *testing.T, info layer3.GranuleInfo, want *mp3test.Scalefactors, got *layer3.Scalefactors, name string) {
+func assertScalefactors(
+	t *testing.T,
+	info layer3.GranuleInfo,
+	want *mp3test.Scalefactors,
+	got *layer3.Scalefactors,
+	name string,
+) {
 	t.Helper()
 
 	if info.BlockType != layer3.ShortBlocks {
@@ -377,7 +383,13 @@ func fill(rng *rand.Rand, factors *mp3test.Scalefactors) {
 
 // checkLSF checks that read scalefactors hold the written ones in every band the block sends, and
 // 0 in the last band of each kind.
-func checkLSF(t *testing.T, got *layer3.Scalefactors, want *mp3test.Scalefactors, info layer3.GranuleInfo, name string) {
+func checkLSF(
+	t *testing.T,
+	got *layer3.Scalefactors,
+	want *mp3test.Scalefactors,
+	info layer3.GranuleInfo,
+	name string,
+) {
 	t.Helper()
 
 	longBands, shortFrom := len(want.Long), len(want.Short)
@@ -402,7 +414,15 @@ func checkLSF(t *testing.T, got *layer3.Scalefactors, want *mp3test.Scalefactors
 
 	for band := shortFrom; band < len(want.Short); band++ {
 		for window := range want.Short[band] {
-			require.Equal(t, int(want.Short[band][window]), got.Short(band, window), "%s: short band %d window %d", name, band, window)
+			require.Equal(
+				t,
+				int(want.Short[band][window]),
+				got.Short(band, window),
+				"%s: short band %d window %d",
+				name,
+				band,
+				window,
+			)
 		}
 	}
 

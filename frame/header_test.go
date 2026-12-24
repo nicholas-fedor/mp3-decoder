@@ -30,7 +30,15 @@ func TestParse(t *testing.T) {
 		},
 		{
 			name: "MPEG-2 Layer III protected, padded joint stereo",
-			head: mp3test.Header{Version: mp3test.MPEG2, Layer: mp3test.Layer3, Bitrate: 9, Mode: mp3test.JointStereo, Extension: 2, Padding: true, Protected: true}.Bytes(),
+			head: mp3test.Header{
+				Version:   mp3test.MPEG2,
+				Layer:     mp3test.Layer3,
+				Bitrate:   9,
+				Mode:      mp3test.JointStereo,
+				Extension: 2,
+				Padding:   true,
+				Protected: true,
+			}.Bytes(),
 			want: Header{
 				SampleRate: 22050, Bitrate: 80000, Version: MPEG2, Layer: Layer3, Mode: JointStereo,
 				Extension: 2, Padding: true, Protected: true,
@@ -39,7 +47,13 @@ func TestParse(t *testing.T) {
 		},
 		{
 			name: "MPEG-2.5 Layer III mono at 8 kHz",
-			head: mp3test.Header{Version: mp3test.MPEG25, Layer: mp3test.Layer3, Bitrate: 1, Rate: 2, Mode: mp3test.Mono}.Bytes(),
+			head: mp3test.Header{
+				Version: mp3test.MPEG25,
+				Layer:   mp3test.Layer3,
+				Bitrate: 1,
+				Rate:    2,
+				Mode:    mp3test.Mono,
+			}.Bytes(),
 			want: Header{SampleRate: 8000, Bitrate: 8000, Version: MPEG25, Layer: Layer3, Mode: Mono},
 			ok:   true,
 		},
@@ -57,7 +71,13 @@ func TestParse(t *testing.T) {
 		},
 		{
 			name: "MPEG-1 Layer I at its highest bitrate",
-			head: mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer1, Bitrate: 14, Rate: 1, Mode: mp3test.DualChannel}.Bytes(),
+			head: mp3test.Header{
+				Version: mp3test.MPEG1,
+				Layer:   mp3test.Layer1,
+				Bitrate: 14,
+				Rate:    1,
+				Mode:    mp3test.DualChannel,
+			}.Bytes(),
 			want: Header{SampleRate: 48000, Bitrate: 448000, Version: MPEG1, Layer: Layer1, Mode: DualChannel},
 			ok:   true,
 		},
@@ -78,7 +98,10 @@ func TestParse(t *testing.T) {
 		{name: "reserved version", head: mp3test.Header{Version: 1, Layer: mp3test.Layer3, Bitrate: 9}.Bytes()},
 		{name: "reserved layer", head: mp3test.Header{Version: mp3test.MPEG1, Bitrate: 9}.Bytes()},
 		{name: "forbidden bitrate", head: mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer3, Bitrate: 15}.Bytes()},
-		{name: "reserved sampling frequency", head: mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer3, Rate: 3}.Bytes()},
+		{
+			name: "reserved sampling frequency",
+			head: mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer3, Rate: 3}.Bytes(),
+		},
 	}
 
 	for _, tt := range tests {

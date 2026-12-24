@@ -25,10 +25,25 @@ func TestMPEG1ScalefactorLengths(t *testing.T) {
 			want    int
 		}{
 			{"long", Granule{ScalefacCompress: compress}, [4]bool{}, 11*first + 10*second},
-			{"long reusing groups 0 and 2", Granule{ScalefacCompress: compress}, [4]bool{true, false, true, false}, 5*first + 5*second},
-			{"start block", Granule{ScalefacCompress: compress, WindowSwitching: true, BlockType: 1}, [4]bool{}, 11*first + 10*second},
+			{
+				"long reusing groups 0 and 2",
+				Granule{ScalefacCompress: compress},
+				[4]bool{true, false, true, false},
+				5*first + 5*second,
+			},
+			{
+				"start block",
+				Granule{ScalefacCompress: compress, WindowSwitching: true, BlockType: 1},
+				[4]bool{},
+				11*first + 10*second,
+			},
 			{"short", Granule{ScalefacCompress: compress, WindowSwitching: true, BlockType: 2}, [4]bool{}, 18*first + 18*second},
-			{"mixed", Granule{ScalefacCompress: compress, WindowSwitching: true, BlockType: 2, MixedBlock: true}, [4]bool{}, 17*first + 18*second},
+			{
+				"mixed",
+				Granule{ScalefacCompress: compress, WindowSwitching: true, BlockType: 2, MixedBlock: true},
+				[4]bool{},
+				17*first + 18*second,
+			},
 		}
 
 		for _, tt := range tests {
@@ -60,7 +75,11 @@ func TestMPEG1ScalefactorOrder(t *testing.T) {
 	factors = Scalefactors{}
 	factors.Long[7], factors.Short[3][2] = 1, 1
 
-	mixed.MPEG1Scalefactors(&Granule{ScalefacCompress: 5, WindowSwitching: true, BlockType: 2, MixedBlock: true}, [4]bool{}, &factors)
+	mixed.MPEG1Scalefactors(
+		&Granule{ScalefacCompress: 5, WindowSwitching: true, BlockType: 2, MixedBlock: true},
+		[4]bool{},
+		&factors,
+	)
 
 	assert.Equal(t, []byte{0b0000_0001, 0b0010_0000, 0, 0, 0}, mixed.Bytes())
 	assert.Equal(t, 35, mixed.Len())
@@ -82,7 +101,11 @@ var lsfLengths = []lsfLength{
 	{"0", Granule{ScalefacCompress: 0}, 0},
 	{"399: widths 4 4 3 3, counts 6 5 5 5", Granule{ScalefacCompress: 399}, 74},
 	{"399 short: counts 9 9 9 9", Granule{ScalefacCompress: 399, WindowSwitching: true, BlockType: 2}, 126},
-	{"399 mixed: counts 6 9 9 9", Granule{ScalefacCompress: 399, WindowSwitching: true, BlockType: 2, MixedBlock: true}, 114},
+	{
+		"399 mixed: counts 6 9 9 9",
+		Granule{ScalefacCompress: 399, WindowSwitching: true, BlockType: 2, MixedBlock: true},
+		114,
+	},
 	{"400", Granule{ScalefacCompress: 400}, 0},
 	{"499: widths 4 4 3 0, counts 6 5 7 3", Granule{ScalefacCompress: 499}, 65},
 	{"511: widths 3 2 0 0, counts 11 10", Granule{ScalefacCompress: 511}, 53},

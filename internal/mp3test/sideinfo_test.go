@@ -42,7 +42,13 @@ func TestSideInfoSizes(t *testing.T) {
 func TestSideInfoFirstFields(t *testing.T) {
 	t.Parallel()
 
-	side := Header{Version: MPEG1, Layer: Layer3, Mode: Mono}.SideInfo(&SideInfo{MainDataBegin: 0b1_0000_0011, PrivateBits: 0b10101})
+	side := Header{
+		Version: MPEG1,
+		Layer:   Layer3,
+		Mode:    Mono,
+	}.SideInfo(
+		&SideInfo{MainDataBegin: 0b1_0000_0011, PrivateBits: 0b10101},
+	)
 
 	assert.Equal(t, []byte{0b1000_0001, 0b1101_0100}, side[:2])
 }

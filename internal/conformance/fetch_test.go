@@ -306,9 +306,17 @@ func TestFetchErrors(t *testing.T) {
 			archives: map[string][]byte{streamArchive: []byte("not a zip archive")}, check: errorIs(zip.ErrFormat),
 		},
 		{
-			name: "unknown method", base: "", streams: testStreams()[:1], prepare: nil, hook: nil, fetched: 0, cache: nil,
-			archives: map[string][]byte{streamArchive: zipOf(t, member{name: "compressedMpeg12/add-opt/s1.mpg", data: nil, method: 99})},
-			check:    errorIs(zip.ErrAlgorithm),
+			name:    "unknown method",
+			base:    "",
+			streams: testStreams()[:1],
+			prepare: nil,
+			hook:    nil,
+			fetched: 0,
+			cache:   nil,
+			archives: map[string][]byte{
+				streamArchive: zipOf(t, member{name: "compressedMpeg12/add-opt/s1.mpg", data: nil, method: 99}),
+			},
+			check: errorIs(zip.ErrAlgorithm),
 		},
 		{
 			name: "damaged member", base: "", streams: testStreams()[:1], prepare: nil, hook: nil, fetched: 0, cache: nil,

@@ -28,9 +28,17 @@ func TestPaddingOf(t *testing.T) {
 		info container.Info
 		want encoderPadding
 	}{
-		{"LAME's defaults", tagged(21, 576, 1566), encoderPadding{skip: 1105, discard: 21*1152 - 1566 + 529, resume: 21 * 1152}},
+		{
+			"LAME's defaults",
+			tagged(21, 576, 1566),
+			encoderPadding{skip: 1105, discard: 21*1152 - 1566 + 529, resume: 21 * 1152},
+		},
 		{"no frame count", tagged(0, 576, 1566), encoderPadding{skip: 1105, discard: math.MaxInt64, resume: math.MaxInt64}},
-		{"padding under the decoder delay", tagged(21, 576, 100), encoderPadding{skip: 1105, discard: 21 * 1152, resume: 21 * 1152}},
+		{
+			"padding under the decoder delay",
+			tagged(21, 576, 100),
+			encoderPadding{skip: 1105, discard: 21 * 1152, resume: 21 * 1152},
+		},
 		{"no delay and padding", container.Info{Frames: 21}, encoderPadding{}},
 	}
 

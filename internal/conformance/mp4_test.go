@@ -42,11 +42,31 @@ func TestMP4Frames(t *testing.T) {
 		layout mp4Layout
 		want   []byte
 	}{
-		{"listed sizes in one chunk", mp4Layout{samples: samples, runs: [][2]uint32{{1, 5}}, chunks: 1}, []byte("onetwothree!fourfive")},
-		{"runs of chunks", mp4Layout{samples: samples, runs: [][2]uint32{{1, 2}, {3, 1}}, chunks: 3}, []byte("onetwothree!fourfive")},
-		{"uniform sizes", mp4Layout{samples: even, runs: [][2]uint32{{1, 1}}, chunks: 3, uniform: true}, []byte("aaaabbbbcccc")},
-		{"64-bit offsets", mp4Layout{samples: even, runs: [][2]uint32{{1, 3}}, chunks: 1, wide: true}, []byte("aaaabbbbcccc")},
-		{"64-bit box size", mp4Layout{samples: even, runs: [][2]uint32{{1, 3}}, chunks: 1, largeMoov: true}, []byte("aaaabbbbcccc")},
+		{
+			"listed sizes in one chunk",
+			mp4Layout{samples: samples, runs: [][2]uint32{{1, 5}}, chunks: 1},
+			[]byte("onetwothree!fourfive"),
+		},
+		{
+			"runs of chunks",
+			mp4Layout{samples: samples, runs: [][2]uint32{{1, 2}, {3, 1}}, chunks: 3},
+			[]byte("onetwothree!fourfive"),
+		},
+		{
+			"uniform sizes",
+			mp4Layout{samples: even, runs: [][2]uint32{{1, 1}}, chunks: 3, uniform: true},
+			[]byte("aaaabbbbcccc"),
+		},
+		{
+			"64-bit offsets",
+			mp4Layout{samples: even, runs: [][2]uint32{{1, 3}}, chunks: 1, wide: true},
+			[]byte("aaaabbbbcccc"),
+		},
+		{
+			"64-bit box size",
+			mp4Layout{samples: even, runs: [][2]uint32{{1, 3}}, chunks: 1, largeMoov: true},
+			[]byte("aaaabbbbcccc"),
+		},
 	}
 
 	for _, tt := range valid {
@@ -73,11 +93,17 @@ func TestMP4Frames(t *testing.T) {
 
 	invalid["no stsz"] = withTable(slices.Concat(runs, offsets))
 	invalid["stsz cut short"] = withTable(slices.Concat(mp4Box("stsz", []byte{0, 0}), runs, offsets))
-	invalid["fewer sizes than samples"] = withTable(slices.Concat(mp4Box("stsz", []byte{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5}), runs, offsets))
-	invalid["uniform sizes past the file"] = withTable(slices.Concat(mp4Box("stsz", []byte{0, 0, 0, 0, 0, 0, 3, 0xe8, 0, 0, 3, 0xe8}), runs, offsets))
+	invalid["fewer sizes than samples"] = withTable(
+		slices.Concat(mp4Box("stsz", []byte{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5}), runs, offsets),
+	)
+	invalid["uniform sizes past the file"] = withTable(
+		slices.Concat(mp4Box("stsz", []byte{0, 0, 0, 0, 0, 0, 3, 0xe8, 0, 0, 3, 0xe8}), runs, offsets),
+	)
 	invalid["no chunk offsets"] = withTable(slices.Concat(sizes, runs))
 	invalid["stco cut short"] = withTable(slices.Concat(sizes, runs, mp4Box("stco", []byte{0, 0})))
-	invalid["fewer offsets than chunks"] = withTable(slices.Concat(sizes, runs, mp4Box("stco", []byte{0, 0, 0, 0, 0, 0, 0, 9})))
+	invalid["fewer offsets than chunks"] = withTable(
+		slices.Concat(sizes, runs, mp4Box("stco", []byte{0, 0, 0, 0, 0, 0, 0, 9})),
+	)
 	invalid["no stsc"] = withTable(slices.Concat(sizes, offsets))
 	invalid["a box to the end before moov"] = slices.Concat([]byte{0, 0, 0, 0}, []byte("free"), mp4Box("moov", nil))
 	invalid["a 64-bit size cut short"] = slices.Concat([]byte{0, 0, 0, largeSize}, []byte("moov"))

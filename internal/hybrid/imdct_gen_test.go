@@ -228,8 +228,22 @@ func kernelSource(t *testing.T) []byte {
 		name, doc, scale, split, cosines string
 		points                           int
 	}{
-		{"imdct36", "the 36 samples of the IMDCT of a long block's 18 lines", "longScale", "longSplit", "longCosines", Samples},
-		{"imdct12", "the 12 samples of the IMDCT of a short window's 6 lines", "shortScale", "shortSplit", "shortCosines", shortPoints / 2},
+		{
+			"imdct36",
+			"the 36 samples of the IMDCT of a long block's 18 lines",
+			"longScale",
+			"longSplit",
+			"longCosines",
+			Samples,
+		},
+		{
+			"imdct12",
+			"the 12 samples of the IMDCT of a short window's 6 lines",
+			"shortScale",
+			"shortSplit",
+			"shortCosines",
+			shortPoints / 2,
+		},
 	}
 
 	for _, kernel := range kernels {

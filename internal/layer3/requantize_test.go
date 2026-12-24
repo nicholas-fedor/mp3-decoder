@@ -144,7 +144,11 @@ func TestRequantizeExtremes(t *testing.T) {
 	assert.InEpsilon(t, -math.Pow(maxMagnitude, 4.0/3)*math.Pow(2, 45.0/4), got[1], tolerance)
 
 	factors.values[0] = 15
-	spectrum.Requantize(&got, &GranuleInfo{BlockType: ShortBlocks, SubblockGain: [3]int{7, 7, 7}, ScalefacScale: true}, &factors)
+	spectrum.Requantize(
+		&got,
+		&GranuleInfo{BlockType: ShortBlocks, SubblockGain: [3]int{7, 7, 7}, ScalefacScale: true},
+		&factors,
+	)
 	assert.InEpsilon(t, math.Pow(2, (-210.0-56-60)/4), got[0], tolerance)
 }
 
@@ -185,7 +189,13 @@ func randomGranule(rng *rand.Rand, rate int, mixed, preflag bool) (*Spectrum, *S
 
 // formula requantizes each line by the published formula, finding its band and window from band
 // widths.
-func formula(spectrum *Spectrum, info *GranuleInfo, factors *Scalefactors, long [longBands]int, short [shortBands]int) [granuleLines]float64 {
+func formula(
+	spectrum *Spectrum,
+	info *GranuleInfo,
+	factors *Scalefactors,
+	long [longBands]int,
+	short [shortBands]int,
+) [granuleLines]float64 {
 	var out [granuleLines]float64
 
 	multiplier := 0.5
@@ -226,7 +236,13 @@ func formula(spectrum *Spectrum, info *GranuleInfo, factors *Scalefactors, long 
 			}
 
 			for window := range 3 {
-				gain := math.Pow(2, -2*float64(info.SubblockGain[window])) * math.Pow(2, -multiplier*float64(factors.Short(band, window)))
+				gain := math.Pow(
+					2,
+					-2*float64(info.SubblockGain[window]),
+				) * math.Pow(
+					2,
+					-multiplier*float64(factors.Short(band, window)),
+				)
 
 				for range width {
 					out[line] = global * gain * magnitude(spectrum.Values[line])
