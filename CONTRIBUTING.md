@@ -176,7 +176,7 @@ After `testdata/generate.sh` rewrites the fixtures, record their new hashes with
 
 ### Conformance
 
-The internal package [conformance](internal/conformance) measures the decoder against the streams of the ISO/IEC 14496-26 conformance package. ISO's licence forbids passing the streams on, so they are never committed. `task conformance` fetches them into a cache, by default `$XDG_CACHE_HOME/mp3-decoder/conformance`, and checks them against ISO's MD5 manifest.
+The internal package [conformance](internal/conformance) measures the decoder against the streams of the ISO/IEC 14496-26 conformance package. ISO's licence forbids passing the streams on, so they are never committed. `task conformance` fetches them into a cache, by default `$XDG_CACHE_HOME/mp3-decoder/conformance`, and checks them against the MD5 checksums ISO publishes.
 
 - `MP3_DECODER_CONFORMANCE` names the cache. The tasks set it, and the conformance test reads it.
 - Without it, `go test` skips the conformance test. With it, a missing stream fails the test.

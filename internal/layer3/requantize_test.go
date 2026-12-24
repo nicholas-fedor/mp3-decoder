@@ -143,20 +143,20 @@ func TestRequantizeExtremes(t *testing.T) {
 	spectrum.Requantize(&got, &GranuleInfo{GlobalGain: 255}, &factors)
 	assert.InEpsilon(t, -math.Pow(maxMagnitude, 4.0/3)*math.Pow(2, 45.0/4), got[1], tolerance)
 
-	factors.values[0] = 15
+	factors.values[0] = 31
 	spectrum.Requantize(
 		&got,
 		&GranuleInfo{BlockType: ShortBlocks, SubblockGain: [3]int{7, 7, 7}, ScalefacScale: true},
 		&factors,
 	)
-	assert.InEpsilon(t, math.Pow(2, (-210.0-56-60)/4), got[0], tolerance)
+	assert.InEpsilon(t, math.Pow(2, (-210.0-56-124)/4), got[0], tolerance)
 }
 
 // TestGain checks the gain at the ends of its range and around 0 against math.Pow.
 func TestGain(t *testing.T) {
 	t.Parallel()
 
-	for _, quarters := range []int{-1298, -5, -4, -1, 0, 1, 3, 4, 45} {
+	for _, quarters := range []int{-390, -5, -4, -1, 0, 1, 3, 4, 45} {
 		assert.InEpsilon(t, math.Pow(2, float64(quarters)/4), gain(quarters), tolerance, "%d", quarters)
 	}
 }
