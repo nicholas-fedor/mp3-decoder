@@ -60,7 +60,7 @@ Every change must pass `task check`. It runs these tasks in order:
 6. `lint` checks that `go.mod` is tidy, then runs golangci-lint and betteralign. It must report 0 issues.
 7. `vuln` reports known vulnerabilities with govulncheck.
 
-CI runs the tests on Linux, macOS and Windows. It also runs the linters, gosec and govulncheck. It does not run the conformance test or `test:fma`, so only `task check` runs the whole gate.
+CI runs the tests on Linux, macOS and Windows. It also runs the static checks above, govulncheck and gosec. It does not run the conformance test or `test:fma` and does not enforce the coverage gate, so only `task check` runs the whole gate.
 
 ## Other Tasks
 

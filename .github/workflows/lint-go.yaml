@@ -10,6 +10,8 @@ on:
       - go.mod
       - go.sum
       - build/golangci-lint/**
+      - Taskfile.yml
+      - .github/workflows/lint-go.yaml
 
 permissions:
   contents: read # Set default read-only permissions
@@ -20,7 +22,7 @@ concurrency:
 
 jobs:
   lint:
-    name: Run Golangci-lint
+    name: Run Linters
     runs-on: ubuntu-latest
     permissions:
       contents: read # For checking out the code
@@ -44,8 +46,28 @@ jobs:
           cache-dependency-path: "**/go.sum"
           go-version-file: go.mod
 
+      - name: Check go.mod Is Tidy
+        run: go mod tidy -diff
+
+      # The config sets issues.fix, which would fix findings on the runner instead of reporting them.
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
-          args: --timeout=5m --config=build/golangci-lint/golangci-lint.yaml
+          args: --timeout=5m --config=build/golangci-lint/golangci-lint.yaml --fix=false
           only-new-issues: false
+
+      - name: Run betteralign
+        run: |
+          go install github.com/dkorunic/betteralign/cmd/betteralign@latest
+          betteralign ./...
+
+      - name: Setup Task
+        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+        with:
+          version: 3.x
+
+      - name: Run go vet
+        run: task vet
+
+      - name: Check go fix Changes Nothing
+        run: task modernize
