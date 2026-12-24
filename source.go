@@ -153,6 +153,40 @@ func (s *source) fill(count int) (int, error) {
 	return read, nil
 }
 
+// holds reports whether a file holds a count of bytes from the position on.
+//
+// It reports true for a stream that cannot seek, since its end is not known.
+//
+// Parameters:
+//   - count: the bytes.
+//
+// Returns:
+//   - bool: whether they end at or before the stream's end.
+func (s *source) holds(count int) bool {
+	return s.file == nil || int64(count) <= s.end-s.passed
+}
+
+// openFile makes a file the source and moves to its start.
+//
+// The stream then ends before the tags at the end of the file.
+//
+// Parameters:
+//   - ctx: cancels the reading.
+//   - file: the file.
+//
+// Returns:
+//   - error: a read or seek error, or the context's error.
+func (s *source) openFile(ctx context.Context, file io.ReadSeeker) error {
+	end, err := audioEnd(ctx, file)
+	if err != nil {
+		return err
+	}
+
+	s.file, s.end = file, end
+
+	return s.seek(0)
+}
+
 // seek moves to a position in the file, emptying the buffer.
 //
 // Parameters:

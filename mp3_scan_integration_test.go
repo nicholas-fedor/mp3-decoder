@@ -100,6 +100,45 @@ func TestDamagedHeader(t *testing.T) {
 	assert.Equal(t, want[after:], got[after-frame.MaxSamples:], "from the fourth frame after the tenth")
 }
 
+// TestOversizedTag checks that a tag header that claims more bytes than the file holds costs no frame,
+// before the first frame or between two.
+//
+// Between two frames, the stream decodes as it does with junk of the header's size there.
+func TestOversizedTag(t *testing.T) {
+	t.Parallel()
+
+	data, starts := audioFrames(t, "mpeg1-joint.mp3")
+	want := decodeBytes(t, data)
+
+	// tests holds the first bytes of tags that would hold 64 KiB.
+	tests := []struct {
+		name string
+		head []byte
+	}{
+		{"ID3v2", mp3test.ID3v2{Body: 1 << 16}.Bytes()[:container.ID3v2HeaderSize]},
+		{"APE", mp3test.APE{Items: 1 << 16, Header: true}.Bytes()[:container.TagHeadSize]},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			first := openFile(t, slices.Concat(tt.head, data))
+			assert.Equal(t, want, readAll(t, first, 1000), "before the first frame")
+
+			junk := insert(data, starts[9], make([]byte, len(tt.head)))
+			between := openFile(t, insert(data, starts[9], tt.head))
+
+			assert.Equal(t, decodeBytes(t, junk), readAll(t, between, 1000), "between two frames")
+			assert.Equal(t, int64(1), between.Stats().Resyncs)
+
+			length, known := between.Len()
+			assert.True(t, known)
+			assert.Equal(t, int64(len(want)), length)
+		})
+	}
+}
+
 // TestReadRetried checks that a Read after a read error carries on with the samples and the counts
 // of a decode that nothing stops.
 //

@@ -83,6 +83,8 @@ var (
 // audio and the audio has room for the frames it counts. Otherwise a walk over the frame headers
 // counts the frames, which reads the whole file. The decoder does not close src.
 //
+// A tag that claims more bytes than the file holds is passed over as damage.
+//
 // Parameters:
 //   - ctx: cancels the opening.
 //   - src: the file.
@@ -91,24 +93,18 @@ var (
 //   - *Decoder: the decoder, at the first frame.
 //   - error: [ErrNoFrames], a read or seek error, or the context's error.
 func Open(ctx context.Context, src io.ReadSeeker) (*Decoder, error) {
-	end, err := audioEnd(ctx, src)
-	if err != nil {
-		return nil, err
-	}
-
-	_, err = src.Seek(0, io.SeekStart)
-	if err != nil {
-		return nil, fmt.Errorf("seek stream: %w", err)
-	}
-
-	decoder, err := OpenStream(ctx, io.LimitReader(src, end))
-	if err != nil {
-		return nil, err
-	}
-
+	decoder := new(Decoder)
 	stream := &decoder.scanner
 
-	stream.source.file, stream.source.end = src, end
+	err := stream.source.openFile(ctx, src)
+	if err != nil {
+		return nil, err
+	}
+
+	err = decoder.start(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	frames, err := stream.countFrames(ctx)
 	if err != nil {
@@ -127,6 +123,8 @@ func Open(ctx context.Context, src io.ReadSeeker) (*Decoder, error) {
 // and is skipped. When its LAME extension gives the encoder delay and padding, the samples the
 // encoder added are left out, as Read describes. The decoder does not close src.
 //
+// A tag that claims more bytes than the stream holds ends the stream.
+//
 // The context is checked before and after each read of src, so it cannot stop a read that blocks.
 // The read error wraps [io.ErrNoProgress] when 100 reads in a row give neither bytes nor an error.
 //
@@ -142,12 +140,10 @@ func OpenStream(ctx context.Context, src io.Reader) (*Decoder, error) {
 
 	decoder.scanner.source.reader = src
 
-	err := decoder.scanner.open(ctx)
+	err := decoder.start(ctx)
 	if err != nil {
 		return nil, err
 	}
-
-	decoder.padding = paddingOf(decoder.scanner.tag, decoder.scanner.first)
 
 	return decoder, nil
 }
@@ -365,6 +361,24 @@ func (d *Decoder) decodeFrame(ctx context.Context) error {
 	from, to := d.padding.keep((d.scanner.frames-1)*int64(head.Samples()), head.Samples())
 
 	d.pending = d.pcm[from:to]
+
+	return nil
+}
+
+// start moves to the first frame of the source, and finds the samples the encoder added.
+//
+// Parameters:
+//   - ctx: cancels the reading.
+//
+// Returns:
+//   - error: [ErrNoFrames], a read error, or the context's error.
+func (d *Decoder) start(ctx context.Context) error {
+	err := d.scanner.open(ctx)
+	if err != nil {
+		return err
+	}
+
+	d.padding = paddingOf(d.scanner.tag, d.scanner.first)
 
 	return nil
 }

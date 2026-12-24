@@ -546,7 +546,7 @@ Silence for a word no encoder writes matches the scalefactor index 63 in both la
 
 ### Opening a Stream
 
-`mp3.OpenStream` moves past the ID3v2, ID3v1 and APEv2 tags at the start of a stream, then searches for the first frame that the header after it confirms, as [Finding Frames](#finding-frames) describes. That frame's header fixes what the rest of the stream must keep. A Xing or Info tag frame that opens the stream holds no audio, so it is skipped, as mpg123 and FFmpeg skip it.
+`mp3.OpenStream` moves past the ID3v2, ID3v1 and APEv2 tags at the start of a stream, then searches for the first frame that the header after it confirms, as [Finding Frames](#finding-frames) describes. That frame's header fixes what the rest of the stream must keep. A Xing or Info tag frame that opens the stream holds no audio, so it is skipped, as mpg123 and FFmpeg skip it. `mp3.Open` opens a file the same way, but passes over a tag that claims more bytes than the file holds, as [Tags and Damage Between Frames](#tags-and-damage-between-frames) describes.
 
 A stream may be opened at any byte, as on joining a radio stream. Decoding starts at the first confirmed frame, and every frame from there gives its samples. The frames whose main data began before the join give silence, as [Missing Main Data](#missing-main-data) describes. A frame reaches back at most 511 bytes in MPEG-1 and 255 at the lower sampling frequencies, so only the first few frames can. The filterbanks then take up to two granules to hold only what came after the silence. From there the samples match a decode of the whole stream exactly. A first frame needs the header after it to confirm it, and a free-format one needs two, so a stream opened within its last frame or two finds no frame.
 
@@ -579,6 +579,8 @@ The leading decoders differ here. FFmpeg and Symphonia silence only the granules
 ### Tags and Damage Between Frames
 
 After each frame, the decoder expects the next frame of the stream. It steps over an ID3v2 tag, an ID3v1 tag or an APEv2 tag that starts with its header, as mpg123 does. A stream joined from several tracks carries their tags between its frames. Stepping over a tag keeps the bit reservoir, so tags change no sample.
+
+A damaged header can claim a tag larger than the rest of the stream. `mp3.Open` knows where the file's audio ends, so the decoder takes such a header for damage. `mp3.OpenStream` does not know where its stream ends, so it trusts the size and the stream ends inside the tag. mpg123 and FFmpeg find no frame in a file that starts with such an ID3v2 header. Between frames, mpg123 ends the stream there and FFmpeg plays on.
 
 Any other bytes are damage or junk. The decoder passes over them to the next frame that the header after it confirms, and empties the bit reservoir, as mpg123 does on a resync. The bytes passed over may hold main data that the next frames reach back to, and decoding a frame from the wrong main data gives noise. Instead, a frame whose main data began before the junk gives silence, as [Missing Main Data](#missing-main-data) describes. On the joint stereo fixture, junk before a frame changes the samples of that frame and the three after it. A damaged header loses its own frame and changes the samples of the three after it.
 

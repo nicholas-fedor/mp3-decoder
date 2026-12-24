@@ -30,6 +30,8 @@ const (
 
 // ID3v2Size returns the size of the ID3v2 tag at the start of head.
 //
+// A damaged header can claim more bytes than the stream holds.
+//
 // Parameters:
 //   - head: the bytes, of which the first [ID3v2HeaderSize] are read.
 //

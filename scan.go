@@ -300,11 +300,13 @@ func (s *scanner) seek(ctx context.Context, target int64) error {
 
 // skipTag moves past a tag that starts at the stream's position.
 //
+// A damaged tag that claims more bytes than the file holds is left in place.
+//
 // Parameters:
 //   - ctx: cancels the reading.
 //
 // Returns:
-//   - bool: whether a tag was there.
+//   - bool: whether it moved past a tag.
 //   - error: a read error, or the context's error.
 func (s *scanner) skipTag(ctx context.Context) (bool, error) {
 	err := s.source.ensure(ctx, container.TagHeadSize)
@@ -313,7 +315,7 @@ func (s *scanner) skipTag(ctx context.Context) (bool, error) {
 	}
 
 	size := container.TagSize(s.source.bytes())
-	if size == 0 {
+	if size == 0 || !s.source.holds(size) {
 		return false, nil
 	}
 

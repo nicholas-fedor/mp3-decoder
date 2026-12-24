@@ -12,7 +12,7 @@ const TagHeadSize = apeFooterSize
 //
 // It recognizes an ID3v2 tag, an ID3v1 tag, and an APEv2 tag that starts with its header. A
 // stream may carry any of them between its frames, as a tag before each track of a joined stream
-// or at its end.
+// or at its end. A damaged header can claim more bytes than the stream holds.
 //
 // Parameters:
 //   - head: the bytes, of which the first [TagHeadSize] are read.
