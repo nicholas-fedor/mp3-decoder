@@ -15,7 +15,7 @@ The decoder takes each part from the best source for it. Any source may be studi
 | `frame`: free-format frame size | mpg123, src/libmpg123/parse.c (guess_freeformat_framesize) and the bound in src/libmpg123/frame.h, 3456 bytes without the header |
 | `container`: ID3v2 size | ID3v2.4. FFmpeg, libavformat/id3v2.c (ff_id3v2_match and ff_id3v2_tag_len) |
 | `container`: ID3v1 and Lyrics3 v2.00 trailers | ID3v1. Lyrics3 v2.00 |
-| `container`: APEv2 trailer | FFmpeg, libavformat/apetag.c (ff_ape_parse_tag) |
+| `container`: APEv2 trailer | APEv2. FFmpeg, libavformat/apetag.c (ff_ape_parse_tag and ape_tag_read_field) |
 | `container`: tags at the start of bytes, an APEv2 tag by its header | mpg123, src/libmpg123/parse.c (wetwork and handle_apetag) |
 | `container`: Xing and Info tags | LAME info tag. FFmpeg, libavformat/mp3dec.c (mp3_parse_info_tag). mpg123, src/libmpg123/parse.c (check_lame_tag) |
 | `container`: tags read only in Layer III frames | mpg123, src/libmpg123/parse.c (check_lame_tag, called only for Layer III). FFmpeg, libavformat/mp3dec.c (mp3_parse_vbr_tags) |
@@ -63,7 +63,7 @@ The decoder takes each part from the best source for it. Any source may be studi
 | `mp3`: tags between frames stepped over, and a resync past other bytes that empties the bit reservoir | mpg123, src/libmpg123/parse.c (wetwork) |
 | `mp3`: the stream ending where frames of another version, layer or sampling frequency start | mpg123, src/libmpg123/parse.c (read_frame with MPG123_NO_FRANKENSTEIN) |
 | `mp3`: the length from a tag frame whose byte count matches the audio, otherwise from a walk over the frames | FFmpeg, libavformat/mp3dec.c (mp3_parse_vbr_tags), which keeps the frame count unless the file exceeds the byte count by more than a sixteenth |
-| `mp3`: end tags that claim the whole file or more ignored | FFmpeg, libavformat/apetag.c (ff_ape_parse_tag), for an APEv2 tag |
+| `mp3`: end tags that claim more than the file ignored | FFmpeg, libavformat/apetag.c (ff_ape_parse_tag), for an APEv2 tag |
 | `mp3`: gapless playback, leaving out the encoder delay, the padding and the 529-sample decoder delay | FFmpeg, libavformat/mp3dec.c (mp3_parse_vbr_tags). mpg123, src/libmpg123/frame.c (INT123_frame_gapless_init) and src/libmpg123/frame.h (lastframe). LAME technical FAQ |
 | `mp3`: a frame that fails to decode giving silence | mpg123, src/libmpg123/libmpg123.c (decode_the_frame) |
 | `mp3`: the frame index, its step doubling as it fills | mpg123, src/libmpg123/index.c (fi_shrink and INT123_fi_add) |

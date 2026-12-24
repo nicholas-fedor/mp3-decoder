@@ -4,6 +4,7 @@
 package container
 
 import (
+	"bytes"
 	"os"
 	"slices"
 	"testing"
@@ -68,15 +69,18 @@ func FuzzParseInfo(f *testing.F) {
 	})
 }
 
-// FuzzTrailerSize checks that a trailer size is 0 or at least the smallest tag.
+// FuzzTrailerSize checks that a trailer size is 0 or at least the smallest tag, and that a size
+// within the tail leads to the magic of a tag or to the key of an APE item.
 //
-// The seed corpus holds each tag alone and the tags in the order taggers write them.
+// The seed corpus holds each tag alone, the tags in the order taggers write them, and an APE footer
+// without its tag.
 func FuzzTrailerSize(f *testing.F) {
 	for _, tail := range [][]byte{
 		mp3test.ID3v1(),
 		mp3test.APE{Items: 40, Header: true}.Bytes(),
 		mp3test.Lyrics3(20),
-		slices.Concat(mp3test.Lyrics3(4), mp3test.APE{Items: 8}.Bytes(), mp3test.ID3v1()),
+		slices.Concat(mp3test.Lyrics3(4), mp3test.APE{Items: 20}.Bytes(), mp3test.ID3v1()),
+		slices.Concat(make([]byte, 40), mp3test.APE{Items: 40}.Bytes()[40:]),
 	} {
 		f.Add(tail)
 	}
@@ -85,6 +89,15 @@ func FuzzTrailerSize(f *testing.F) {
 		size := TrailerSize(tail)
 
 		assert.True(t, size == 0 || size >= smallestTrailer, "size %d", size)
+
+		if size == 0 || size > len(tail) {
+			return
+		}
+
+		head := tail[len(tail)-size:]
+		assert.True(t, slices.ContainsFunc([]string{id3v1Magic, apeMagic, lyricsBegin}, func(magic string) bool {
+			return bytes.HasPrefix(head, []byte(magic))
+		}) || bytes.IndexByte(head[apeKeyAt:], 0) > 0, "no tag starts %d bytes before the end", size)
 	})
 }
 
@@ -124,7 +137,7 @@ func FuzzTagSize(f *testing.F) {
 
 		assert.GreaterOrEqual(t, size, ID3v2HeaderSize)
 		assert.True(t, slices.ContainsFunc([]string{id3Magic, id3v1Magic, apeMagic}, func(magic string) bool {
-			return len(head) >= len(magic) && string(head[:len(magic)]) == magic
+			return bytes.HasPrefix(head, []byte(magic))
 		}), "a tag of %d bytes starts with no magic", size)
 	})
 }

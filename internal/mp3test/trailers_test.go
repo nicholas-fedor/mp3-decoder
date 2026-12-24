@@ -26,7 +26,8 @@ func TestID3v2Bytes(t *testing.T) {
 	assert.Equal(t, []byte{'3', 'D', 'I', 4, 0, 0x10, 0, 0, 0x02, 0x01}, footed[len(footed)-10:])
 }
 
-// TestAPEBytes checks the sizes and flags of encoded tags with and without a header.
+// TestAPEBytes checks the item, the sizes, the item counts and the flags of encoded tags, with and
+// without a header and an item.
 func TestAPEBytes(t *testing.T) {
 	t.Parallel()
 
@@ -34,16 +35,32 @@ func TestAPEBytes(t *testing.T) {
 	footer := tag[40:]
 
 	assert.Len(t, tag, 40+32)
+	assert.Equal(t, uint32(26), binary.LittleEndian.Uint32(tag))
+	assert.Equal(t, "Title\x00", string(tag[8:14]))
 	assert.Equal(t, "APETAGEX", string(footer[:8]))
 	assert.Equal(t, uint32(2000), binary.LittleEndian.Uint32(footer[8:]))
 	assert.Equal(t, uint32(72), binary.LittleEndian.Uint32(footer[12:]))
+	assert.Equal(t, uint32(1), binary.LittleEndian.Uint32(footer[16:]))
 	assert.Zero(t, binary.LittleEndian.Uint32(footer[20:]))
 
 	headed := APE{Items: 40, Header: true}.Bytes()
 
 	assert.Len(t, headed, 40+64)
+	assert.Equal(t, uint32(1), binary.LittleEndian.Uint32(headed[16:]))
+	assert.Equal(t, uint32(1), binary.LittleEndian.Uint32(headed[len(headed)-16:]))
 	assert.Equal(t, uint32(1<<31|1<<29), binary.LittleEndian.Uint32(headed[20:]))
 	assert.Equal(t, uint32(1<<31), binary.LittleEndian.Uint32(headed[len(headed)-12:]))
+
+	empty := APE{Header: true}.Bytes()
+
+	assert.Len(t, empty, 64)
+	assert.Zero(t, binary.LittleEndian.Uint32(empty[16:]))
+	assert.Zero(t, binary.LittleEndian.Uint32(empty[32+16:]))
+
+	bare := APE{}.Bytes()
+
+	assert.Len(t, bare, 32)
+	assert.Zero(t, binary.LittleEndian.Uint32(bare[16:]))
 }
 
 // TestID3v1 checks the size and magic of an ID3v1 tag.

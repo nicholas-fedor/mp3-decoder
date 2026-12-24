@@ -209,8 +209,9 @@ func (s *source) seek(offset int64) error {
 
 // audioEnd returns where the audio of a file ends, before the tags after it.
 //
-// A damaged APEv2 footer can claim the whole file or more. The audio is then taken to run to the
-// file's end.
+// A damaged APEv2 footer can claim bytes that are not its tag's. The audio is then taken to run to
+// the footer's end or, when the footer claims more than the file, to the file's end. It also runs to
+// the file's end when reading what a footer claims uncovers a claim to still more bytes.
 //
 // Parameters:
 //   - ctx: cancels the reading.
@@ -232,20 +233,29 @@ func audioEnd(ctx context.Context, src io.ReadSeeker) (int64, error) {
 	// The source ends at the size taken, which keeps out what a growing file gains after that.
 	tail.file, tail.end = src, size
 
-	err = tail.seek(size - searched)
-	if err != nil {
-		return 0, err
-	}
+	for {
+		err = tail.seek(size - searched)
+		if err != nil {
+			return 0, err
+		}
 
-	err = tail.ensure(ctx, int(searched))
-	if err != nil {
-		return 0, err
-	}
+		err = tail.ensure(ctx, int(searched))
+		if err != nil {
+			return 0, err
+		}
 
-	tags := int64(container.TrailerSize(tail.bytes()))
-	if tags >= size {
-		return size, nil
-	}
+		tags := int64(container.TrailerSize(tail.bytes()))
 
-	return size - tags, nil
+		switch {
+		case tags <= searched:
+			return size - tags, nil
+		case tags > size || searched > tailSize:
+			// A tag that is read whole claims nothing more. A crafted file could claim a little more after
+			// each read, so there is no third one.
+			return size, nil
+		default:
+			// The size is only a footer's claim until all of the tag is read.
+			searched = tags
+		}
+	}
 }

@@ -19,7 +19,7 @@ type ID3v2 struct {
 
 // APE holds the shape of an APEv2 tag.
 type APE struct {
-	// Items is the size of the tag's items.
+	// Items is the size of the tag's one item, at least 14 bytes, or 0 for a tag without items.
 	Items int
 	// Header adds a header before the items.
 	Header bool
@@ -51,6 +51,10 @@ const (
 	apeHasHeader = 1 << 31
 	// apeIsHeader flags a header rather than a footer.
 	apeIsHeader = 1 << 29
+	// apeKeyAt is the offset of the key in an item.
+	apeKeyAt = 8
+	// apeKey is the key of an item, with the zero that ends it.
+	apeKey = "Title\x00"
 	// lyricsBegin starts a Lyrics3 tag.
 	lyricsBegin = "LYRICSBEGIN"
 	// lyricsEnd ends a Lyrics3 v2.00 tag.
@@ -82,10 +86,10 @@ func (t ID3v2) Bytes() []byte {
 	return out
 }
 
-// Bytes encodes the tag with items of zeros.
+// Bytes encodes the tag with an item whose value is zeros.
 //
 // Returns:
-//   - []byte: the header when there is one, the items and the footer.
+//   - []byte: the header when there is one, the item and the footer.
 func (a APE) Bytes() []byte {
 	var flags uint32
 
@@ -99,9 +103,7 @@ func (a APE) Bytes() []byte {
 		out = apeBlock(a.Items, flags|apeIsHeader)
 	}
 
-	out = append(out, make([]byte, a.Items)...)
-
-	return append(out, apeBlock(a.Items, flags)...)
+	return slices.Concat(out, apeItem(a.Items), apeBlock(a.Items, flags))
 }
 
 // ID3v1 builds an ID3v1 tag of zeros.
@@ -125,7 +127,7 @@ func Lyrics3(body int) []byte {
 // apeBlock builds an APE header or footer.
 //
 // Parameters:
-//   - items: the size of the tag's items.
+//   - items: the size of the tag's one item, or 0 for a tag without items.
 //   - flags: the block's flags.
 //
 // Returns:
@@ -134,8 +136,30 @@ func apeBlock(items int, flags uint32) []byte {
 	out := binary.LittleEndian.AppendUint32([]byte("APETAGEX"), apeVersion)
 
 	out = binary.LittleEndian.AppendUint32(out, uint32(items+apeFooterSize)) //nolint:gosec // Test tags are small.
-	out = binary.LittleEndian.AppendUint32(out, 0)
+	out = binary.LittleEndian.AppendUint32(out, uint32(min(items, 1)))       //nolint:gosec // The count is 0 or 1.
 	out = binary.LittleEndian.AppendUint32(out, flags)
 
 	return append(out, make([]byte, apeFooterSize-len(out))...)
+}
+
+// apeItem builds an APE item whose value is zeros.
+//
+// Parameters:
+//   - size: the size of the item, or 0 for none.
+//
+// Returns:
+//   - []byte: the item.
+func apeItem(size int) []byte {
+	if size == 0 {
+		return nil
+	}
+
+	value := size - apeKeyAt - len(apeKey)
+
+	item := binary.LittleEndian.AppendUint32(nil, uint32(value)) //nolint:gosec // Test tags are small.
+
+	item = binary.LittleEndian.AppendUint32(item, 0)
+	item = append(item, apeKey...)
+
+	return append(item, make([]byte, value)...)
 }

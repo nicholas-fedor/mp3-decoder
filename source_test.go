@@ -124,9 +124,12 @@ func TestAudioEnd(t *testing.T) {
 
 	audio := frames(stereoHead, 3)
 	size := int64(len(audio))
+	long := frames(stereoHead, 400)
+	tagged := slices.Concat(mp3test.APE{Items: 40, Header: true}.Bytes(), audio)
 
-	// tests holds files of the same audio. A damaged footer is a tag cut to its last 32 bytes. They stay
-	// in the audio, as do the tags after them.
+	// tests holds files of 3 frames, and one of 400 frames, which is more than the bytes searched. A
+	// damaged footer is a tag cut to its last 32 bytes. They stay in the audio. So do the tags after a
+	// footer that claims more than the file.
 	tests := []struct {
 		name string
 		file io.ReadSeeker
@@ -136,11 +139,25 @@ func TestAudioEnd(t *testing.T) {
 		{"tags", bytes.NewReader(slices.Concat(audio, mp3test.APE{Items: 40, Header: true}.Bytes(), mp3test.ID3v1())), size},
 		{
 			"a tag larger than the bytes searched",
-			bytes.NewReader(slices.Concat(audio, mp3test.APE{Items: 2 * tailSize}.Bytes())), size,
+			bytes.NewReader(slices.Concat(audio, mp3test.APE{Items: 2 * tailSize}.Bytes(), mp3test.ID3v1())), size,
+		},
+		{
+			"a footer that claims some of the audio",
+			bytes.NewReader(slices.Concat(audio, mp3test.APE{Items: 500}.Bytes()[500:], mp3test.ID3v1())), size + 32,
+		},
+		{
+			"a footer that claims audio beyond the bytes searched",
+			bytes.NewReader(slices.Concat(long, mp3test.APE{Items: 2 * tailSize}.Bytes()[2*tailSize:], mp3test.ID3v1())),
+			int64(len(long)) + 32,
 		},
 		{
 			"a footer that claims the whole file",
 			bytes.NewReader(slices.Concat(audio, mp3test.APE{Items: len(audio)}.Bytes()[len(audio):])), size + 32,
+		},
+		{
+			"a footer that claims the whole file, which starts with another tag",
+			bytes.NewReader(slices.Concat(tagged, mp3test.APE{Items: len(tagged)}.Bytes()[len(tagged):])),
+			int64(len(tagged)) + 32,
 		},
 		{
 			"a footer that claims more",
@@ -150,6 +167,7 @@ func TestAudioEnd(t *testing.T) {
 			"a tag that the file has gained",
 			&grownFile{Reader: bytes.NewReader(slices.Concat(audio, mp3test.ID3v1())), size: size}, size,
 		},
+		{"a file of tags alone", bytes.NewReader(mp3test.ID3v1()), 0},
 		{"an empty file", bytes.NewReader(nil), 0},
 	}
 
@@ -162,6 +180,26 @@ func TestAudioEnd(t *testing.T) {
 			assert.Equal(t, tt.want, end)
 		})
 	}
+}
+
+// TestAudioEndReads checks that the end of a file is read at most twice, even when each read uncovers
+// a footer that claims more bytes than were read.
+//
+// The file repeats a Lyrics3 tag of 46 bytes. The last 32 of them are also an APE footer that claims
+// 78 bytes. Each read starts 32 bytes before the end of a tag, so it holds the footer alone.
+func TestAudioEndReads(t *testing.T) {
+	t.Parallel()
+
+	tag := mp3test.APE{Items: 46}.Bytes()[32:]
+	copy(tag, "LYRICSBEGIN")
+	copy(tag[len(tag)-15:], "000031LYRICS200")
+
+	data := bytes.Repeat(tag, 4*tailSize/len(tag))
+	file := &failingReader{Reader: bytes.NewReader(data), reads: 2*tailSize + len(tag)}
+
+	end, err := audioEnd(t.Context(), file)
+	require.NoError(t, err)
+	assert.Equal(t, int64(len(data)), end)
 }
 
 // TestAudioEndCanceled checks that the search for the end of the audio stops before its next read

@@ -4,7 +4,9 @@
 package container
 
 import (
+	"bytes"
 	"encoding/binary"
+	"slices"
 	"strconv"
 )
 
@@ -36,6 +38,8 @@ const (
 	apeHasHeader = 1 << 31
 	// apeIsHeader flags a header rather than a footer.
 	apeIsHeader = 1 << 29
+	// apeKeyAt is the offset of the key in an item, after the size of its value and its flags.
+	apeKeyAt = 8
 )
 
 // Lyrics3 v2.00 tags.
@@ -50,9 +54,10 @@ const (
 
 // TrailerSize returns the size of the tags at the end of a stream.
 //
-// It removes ID3v1, APEv2 and Lyrics3 v2.00 tags in any order. An APE tag whose footer gives a size
-// beyond tail ends the search, and the size returned then exceeds tail. A damaged footer can claim
-// the whole stream or more. The caller must then ignore the size.
+// It removes ID3v1, APEv2 and Lyrics3 v2.00 tags in any order, and stops at a damaged one. A size
+// that exceeds tail is only the claim of an APE footer, which may be damaged. The caller must call
+// again with that many bytes, or ignore the size when the stream holds fewer. A size that exceeds
+// tail again comes only from a crafted stream, and the caller must ignore it too.
 //
 // Parameters:
 //   - tail: the last bytes of the stream.
@@ -67,11 +72,13 @@ func TrailerSize(tail []byte) int {
 
 		size := id3v1Tag(rest)
 		if size == 0 {
-			size = apeTag(rest)
+			size = lyricsTag(rest)
 		}
 
+		// The check of an APE tag can walk all of rest. It comes last, so that a tag it rejects ends the
+		// search and no bytes are walked twice.
 		if size == 0 {
-			size = lyricsTag(rest)
+			size = apeTag(rest)
 		}
 
 		if size == 0 {
@@ -106,7 +113,7 @@ func id3v1Tag(rest []byte) int {
 //
 // Returns:
 //   - int: the size in bytes with the header, which may exceed rest, or 0 when rest ends with no
-//     footer.
+//     footer or holds no tag where the footer says.
 func apeTag(rest []byte) int {
 	if len(rest) < apeFooterSize {
 		return 0
@@ -129,7 +136,52 @@ func apeTag(rest []byte) int {
 		size += apeFooterSize
 	}
 
+	start := len(rest) - int(size)
+	if start >= 0 && !apeWhole(rest[start:]) {
+		return 0
+	}
+
 	return int(size)
+}
+
+// apeWhole reports whether an APEv2 tag is whole.
+//
+// Parameters:
+//   - tag: the bytes that the tag's footer claims, up to the end of the footer.
+//
+// Returns:
+//   - bool: whether they start with a header of the footer's size, or with items that end where the
+//     footer starts.
+func apeWhole(tag []byte) bool {
+	items, footer := tag[:len(tag)-apeFooterSize], tag[len(tag)-apeFooterSize:]
+
+	// The size tells the tag's own header from the header of another tag. The flag that marks a header
+	// goes unchecked, since some files hold a header without it.
+	if string(tag[:len(apeMagic)]) == apeMagic {
+		return binary.LittleEndian.Uint32(tag[apeSizeAt:]) == binary.LittleEndian.Uint32(footer[apeSizeAt:])
+	}
+
+	for len(items) > apeKeyAt {
+		// A zero byte ends the key. The format allows keys of 2 to 255 characters, but other readers take
+		// other lengths too. An empty key is refused, since runs of zeros in the audio would read as items.
+		key, value, ended := bytes.Cut(items[apeKeyAt:], []byte{0})
+		if !ended || len(key) == 0 {
+			return false
+		}
+
+		if slices.ContainsFunc(key, func(char byte) bool { return char < ' ' || char > '~' }) {
+			return false
+		}
+
+		size := binary.LittleEndian.Uint32(items)
+		if uint64(size) > uint64(len(value)) {
+			return false
+		}
+
+		items = value[size:]
+	}
+
+	return len(items) == 0
 }
 
 // lyricsTag returns the size of the Lyrics3 v2.00 tag that rest ends with.

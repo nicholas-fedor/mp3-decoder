@@ -151,7 +151,9 @@ The encoder delay and padding come from the LAME extension of any encoder, as mp
 
 `container.TrailerSize` removes ID3v1, APEv2 and Lyrics3 v2.00 tags from the end of a stream in any order. Taggers write APEv2 before ID3v1, so a search for APEv2 only at the very end would miss it.
 
-Cover art can make an APEv2 tag larger than the bytes searched, so the size in its footer is taken even when it reaches past them. A damaged footer can claim the whole file or more. `mp3.Open` then ignores the tags and decodes to the file's end. FFmpeg ignores such an APEv2 tag too.
+An APEv2 tag is found by its footer, which gives the tag's size. A damaged footer can claim bytes of the audio, so a tag counts only when it starts where its footer says. Either a header that gives the same size stands there, or the tag's items fill it exactly up to the footer. The first item alone would prove too little, since padding and an encoder's name in the audio can look like one. A key may have any length but zero, since runs of zeros in the audio would otherwise read as items. mpg123 and FFmpeg look for no APEv2 tag at the end of an MP3 file, so such a footer costs them no audio.
+
+Cover art can make an APEv2 tag larger than the bytes searched. `container.TrailerSize` then returns a size larger than those bytes, and `mp3.Open` reads all of the tag and calls it again. When the tags claim more than the file, `mp3.Open` ignores them and decodes to the file's end. It does the same when they claim more again after that read. No tagger writes such tags, and a crafted file could otherwise have its end read thousands of times.
 
 ## Layer III Decoding
 
