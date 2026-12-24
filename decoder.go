@@ -83,7 +83,9 @@ var (
 // audio and the audio has room for the frames it counts. Otherwise a walk over the frame headers
 // counts the frames, which reads the whole file. The decoder does not close src.
 //
-// A tag that claims more bytes than the file holds is passed over as damage.
+// A tag that claims more bytes than the file holds is passed over as damage. So is an APEv2 footer
+// that claims bytes its tag does not hold. An APEv2 tag that starts before the last 64 KiB is read
+// whole, which takes up to about 16 MiB of memory while the file opens.
 //
 // Parameters:
 //   - ctx: cancels the opening.

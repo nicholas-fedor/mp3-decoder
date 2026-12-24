@@ -67,12 +67,12 @@ func TestAPEHeaderRejects(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			tag := mp3test.APE{Items: 8, Header: true}.Bytes()
+			tag := mp3test.APE{Items: 20, Header: true}.Bytes()
 			tt.damage(tag[:apeFooterSize])
 
 			assert.Zero(t, apeHeader(tag))
 		})
 	}
 
-	assert.Zero(t, apeHeader(mp3test.APE{Items: 8, Header: true}.Bytes()[:apeFooterSize-1]), "short")
+	assert.Zero(t, apeHeader(mp3test.APE{Items: 20, Header: true}.Bytes()[:apeFooterSize-1]), "short")
 }
