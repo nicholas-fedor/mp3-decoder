@@ -76,9 +76,10 @@ func judge(frame []byte, head Header) (Header, verdict) {
 // measure measures a free-format frame by the two headers after it.
 //
 // The frame's size without padding is the spacing of every frame in the stream, so the header
-// after the next one must lie at that spacing plus the next frame's padding. The spacing is at
-// least the size of the header, CRC and side information. A padded frame of that spacing holds at
-// most [MaxSize] bytes, so every later frame does too.
+// after the next one must lie at that spacing plus the next frame's padding. The spacing is a whole
+// number of slots. It is at least the size of a header, since a frame can be too small for its CRC
+// or side information. A padded frame of that spacing holds at most [MaxSize] bytes, so every later
+// frame does too.
 //
 // Parameters:
 //   - frame: the bytes from the frame's header onward.
@@ -88,7 +89,8 @@ func judge(frame []byte, head Header) (Header, verdict) {
 //   - Header: the header, with the bitrate the frame's size gives when it is confirmed.
 //   - verdict: the verdict.
 func measure(frame []byte, head Header) (Header, verdict) {
-	for spacing := head.DataAt(); spacing+head.slot() <= MaxSize; spacing++ {
+	// A header fills a whole number of slots in every layer, so each step stays on one.
+	for spacing := HeaderSize; spacing+head.slot() <= MaxSize; spacing += head.slot() {
 		size := spacing + head.padding()
 
 		switch follows(frame, head, size) {
@@ -96,10 +98,6 @@ func measure(frame []byte, head Header) (Header, verdict) {
 			return head, undecided
 		case confirmed:
 		default:
-			continue
-		}
-
-		if spacing%head.slot() != 0 {
 			continue
 		}
 

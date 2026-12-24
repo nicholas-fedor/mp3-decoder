@@ -222,6 +222,8 @@ func (h Header) Channels() int {
 // DataAt returns the offset from the frame's start of the data after the header, the CRC and the
 // Layer III side information.
 //
+// A free-format frame can end before that offset.
+//
 // Returns:
 //   - int: the offset.
 func (h Header) DataAt() int {
