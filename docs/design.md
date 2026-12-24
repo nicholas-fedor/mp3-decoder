@@ -135,7 +135,9 @@ The search for the next header starts right after the frame's own header, as in 
 
 A frame holds at most 3460 bytes, as in mpg123. `Find` applies that limit to a stream's padded frames even when the frames it measures are not padded, since a later one may be. No frame at a fixed bitrate reaches 3460 bytes, so `frame.MaxSize` bounds every frame.
 
-The decoder gives every frame of a free-format stream the bitrate measured at its first frame. mpg123 decodes free format, though in Layer II it takes the wrong allocation table at 32 and 44.1 kHz, as [Choosing a Table](#choosing-a-table) shows. FFmpeg n9.1 refuses to open any free-format fixture.
+After damage, `Header.FindNext` takes the size from the stream's first frame, so one header confirms a frame, as at a fixed bitrate. Junk before the last two frames would otherwise cost both. mpg123 keeps the size it measured first too, while minimp3 measures again. When no header lies at that size, `FindNext` measures the frame as `Find` does. Damage in the first frames can give a wrong size, and the stream would otherwise end there. Near the end of the stream, a wrong size can also reach past the last header. The decoder then measures the frame too.
+
+The decoder gives every frame of a free-format stream the bitrate measured at its first frame. A wrong size from damage there therefore costs about half of the frames. mpg123 decodes free format, though in Layer II it takes the wrong allocation table at 32 and 44.1 kHz, as [Choosing a Table](#choosing-a-table) shows. FFmpeg n9.1 refuses to open any free-format fixture.
 
 ### Tags
 

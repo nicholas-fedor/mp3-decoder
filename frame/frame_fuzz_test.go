@@ -63,7 +63,7 @@ func FuzzParse(f *testing.F) {
 //
 // Every offset lies within the window. A confirmed frame parses to the returned header, and a
 // header of its stream follows it. No frame of its bitrate is smaller than a header or larger than
-// [MaxSize].
+// [MaxSize]. A search that knows the returned header finds the same frame.
 //
 // The seed corpus holds two frames, junk before them, a window that ends before the second header and
 // three free-format streams. One of those has the largest frames, and one has frames of only a header.
@@ -94,6 +94,11 @@ func FuzzFind(f *testing.F) {
 		assert.True(t, head.SameStream(parsed))
 		assert.GreaterOrEqual(t, head.MinSize(), HeaderSize)
 		assert.Equal(t, confirmed, follows(window[at:], head, head.Size()))
+
+		again, next, found := head.FindNext(window[at:], nil)
+		assert.True(t, found)
+		assert.Zero(t, again)
+		assert.Equal(t, head, next)
 
 		head.Padding = true
 		assert.LessOrEqual(t, head.Size(), MaxSize)
