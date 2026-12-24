@@ -182,24 +182,44 @@ func TestAudioEnd(t *testing.T) {
 	}
 }
 
-// TestAudioEndReads checks that the end of a file is read at most twice, even when each read uncovers
-// a footer that claims more bytes than were read.
-//
-// The file repeats a Lyrics3 tag of 46 bytes. The last 32 of them are also an APE footer that claims
-// 78 bytes. Each read starts 32 bytes before the end of a tag, so it holds the footer alone.
+// TestAudioEndReads checks that the search for the end of the audio reads the last 64 KiB, then at most
+// once more, even when each read uncovers a footer that claims more bytes than were read.
 func TestAudioEndReads(t *testing.T) {
 	t.Parallel()
 
-	tag := mp3test.APE{Items: 46}.Bytes()[32:]
-	copy(tag, "LYRICSBEGIN")
-	copy(tag[len(tag)-15:], "000031LYRICS200")
+	long := frames(stereoHead, 400)
+	large := mp3test.APE{Items: 2 * tailSize}.Bytes()
 
-	data := bytes.Repeat(tag, 4*tailSize/len(tag))
-	file := &failingReader{Reader: bytes.NewReader(data), reads: 2*tailSize + len(tag)}
+	// The last 32 bytes of this Lyrics3 tag of 46 are also an APE footer that claims 78 bytes. When it
+	// repeats, each read starts 32 bytes before the end of a tag, so it holds the footer alone.
+	lyrics := mp3test.APE{Items: 46}.Bytes()[32:]
+	copy(lyrics, "LYRICSBEGIN")
+	copy(lyrics[len(lyrics)-15:], "000031LYRICS200")
+	growing := bytes.Repeat(lyrics, 4*tailSize/len(lyrics))
 
-	end, err := audioEnd(t.Context(), file)
-	require.NoError(t, err)
-	assert.Equal(t, int64(len(data)), end)
+	// tests holds files, the most bytes the search may read of each, and where the audio ends.
+	tests := []struct {
+		name  string
+		data  []byte
+		reads int
+		want  int
+	}{
+		{"no tag", long, tailSize, len(long)},
+		{"a tag larger than the bytes searched", slices.Concat(long, large), tailSize + len(large), len(long)},
+		{"claims that grow with each read", growing, 2*tailSize + len(lyrics), len(growing)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			file := &failingReader{Reader: bytes.NewReader(tt.data), reads: tt.reads}
+
+			end, err := audioEnd(t.Context(), file)
+			require.NoError(t, err)
+			assert.Equal(t, int64(tt.want), end)
+		})
+	}
 }
 
 // TestAudioEndCanceled checks that the search for the end of the audio stops before its next read

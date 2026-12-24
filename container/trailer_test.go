@@ -17,8 +17,6 @@ import (
 
 // TestTrailerSize covers each tag alone, the tags in the orders taggers write them, and tails that
 // end in no tag or in a broken one.
-//
-// A false footer is a tag cut to its footer, so it claims the 40 bytes before it.
 func TestTrailerSize(t *testing.T) {
 	t.Parallel()
 
@@ -27,6 +25,8 @@ func TestTrailerSize(t *testing.T) {
 	falseHeaded := mp3test.APE{Items: 40, Header: true}.Bytes()[apeFooterSize+40:]
 	tagged := slices.Concat(mp3test.APE{Items: 40, Header: true}.Bytes(), audio)
 
+	// tests holds the end of a stream and the size of the tags there. A false footer is a tag cut to its
+	// footer, so it claims bytes that are not its tag's.
 	tests := []struct {
 		name string
 		tail []byte
@@ -77,13 +77,39 @@ func TestTrailerSize(t *testing.T) {
 func TestTrailerSizeOrder(t *testing.T) {
 	t.Parallel()
 
-	// The APE tag's 72 bytes are whole. Its last 43 bytes are a Lyrics3 tag too.
-	tail := mp3test.APE{Items: 40}.Bytes()
-	copy(tail[40-len(lyricsBegin):], lyricsBegin)
-	copy(tail[len(tail)-lyricsDigits-len(lyricsEnd):], "000028"+lyricsEnd)
+	// lyrics builds a Lyrics3 tag of 43 bytes. Its last 32 bytes are the footer of an APE tag whose items
+	// take the 11 bytes before them and a count of bytes before the tag.
+	lyrics := func(before int) []byte {
+		tag := mp3test.APE{Items: before + len(lyricsBegin)}.Bytes()[before:]
+		copy(tag, lyricsBegin)
+		copy(tag[len(tag)-lyricsDigits-len(lyricsEnd):], "000028"+lyricsEnd)
 
-	assert.Equal(t, 72, apeTag(tail))
-	assert.Equal(t, 43, TrailerSize(tail))
+		return tag
+	}
+
+	// item holds 40 bytes of an item whose value reaches past them, to the footer of the last tag.
+	item := func(tags int) []byte {
+		return mp3test.APE{Items: 40 + 43*tags - apeFooterSize}.Bytes()[:40]
+	}
+
+	// tests holds tails that read as one whole APE tag, and the size of the Lyrics3 tags they end with.
+	tests := []struct {
+		name string
+		tail []byte
+		want int
+	}{
+		{"one tag", slices.Concat(item(1), lyrics(40)), 43},
+		{"two tags that claim the same item", slices.Concat(item(2), lyrics(40), lyrics(40+43)), 2 * 43},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, len(tt.tail), apeTag(tt.tail))
+			assert.Equal(t, tt.want, TrailerSize(tt.tail))
+		})
+	}
 }
 
 // TestAPEWhole covers a tag with a header, items that fill a tag up to its footer, and bytes that do
@@ -96,6 +122,7 @@ func TestAPEWhole(t *testing.T) {
 		return slices.Concat([]byte{5, 0, 0, 0, 0, 0, 0, 0}, []byte(key), []byte("\x00value"))
 	}
 
+	// tests holds the bytes that the footer of a tag without items follows. The footer itself is whole.
 	tests := []struct {
 		name string
 		// claimed holds the bytes before the footer.
@@ -130,6 +157,7 @@ func TestAPEWhole(t *testing.T) {
 func TestAPETagRejects(t *testing.T) {
 	t.Parallel()
 
+	// tests holds the damage done to the footer of a whole tag.
 	tests := []struct {
 		name   string
 		damage func(footer []byte)

@@ -4,7 +4,7 @@
 package mp3test
 
 import (
-	"encoding/binary"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -26,41 +26,39 @@ func TestID3v2Bytes(t *testing.T) {
 	assert.Equal(t, []byte{'3', 'D', 'I', 4, 0, 0x10, 0, 0, 0x02, 0x01}, footed[len(footed)-10:])
 }
 
-// TestAPEBytes checks the item, the sizes, the item counts and the flags of encoded tags, with and
-// without a header and an item.
+// TestAPEBytes checks every byte of encoded tags, with and without a header and an item.
 func TestAPEBytes(t *testing.T) {
 	t.Parallel()
 
-	tag := APE{Items: 40}.Bytes()
-	footer := tag[40:]
+	// block builds a header or footer of version 2000 from the low bytes of its size and item count and
+	// the high byte of its flags.
+	block := func(size, count, flags byte) []byte {
+		return slices.Concat(
+			[]byte("APETAGEX"), []byte{0xd0, 7, 0, 0, size, 0, 0, 0, count, 0, 0, 0, 0, 0, 0, flags}, make([]byte, 8),
+		)
+	}
 
-	assert.Len(t, tag, 40+32)
-	assert.Equal(t, uint32(26), binary.LittleEndian.Uint32(tag))
-	assert.Equal(t, "Title\x00", string(tag[8:14]))
-	assert.Equal(t, "APETAGEX", string(footer[:8]))
-	assert.Equal(t, uint32(2000), binary.LittleEndian.Uint32(footer[8:]))
-	assert.Equal(t, uint32(72), binary.LittleEndian.Uint32(footer[12:]))
-	assert.Equal(t, uint32(1), binary.LittleEndian.Uint32(footer[16:]))
-	assert.Zero(t, binary.LittleEndian.Uint32(footer[20:]))
+	item := []byte("\x06\x00\x00\x00\x00\x00\x00\x00Title\x00\x00\x00\x00\x00\x00\x00")
 
-	headed := APE{Items: 40, Header: true}.Bytes()
+	// tests holds the shape of each tag and its bytes. An item of 20 bytes has a value of 6.
+	tests := []struct {
+		name string
+		want []byte
+		tag  APE
+	}{
+		{"an item", slices.Concat(item, block(52, 1, 0)), APE{Items: 20}},
+		{"a header and an item", slices.Concat(block(52, 1, 0xa0), item, block(52, 1, 0x80)), APE{Items: 20, Header: true}},
+		{"a header without an item", slices.Concat(block(32, 0, 0xa0), block(32, 0, 0x80)), APE{Header: true}},
+		{"a footer alone", block(32, 0, 0), APE{}},
+	}
 
-	assert.Len(t, headed, 40+64)
-	assert.Equal(t, uint32(1), binary.LittleEndian.Uint32(headed[16:]))
-	assert.Equal(t, uint32(1), binary.LittleEndian.Uint32(headed[len(headed)-16:]))
-	assert.Equal(t, uint32(1<<31|1<<29), binary.LittleEndian.Uint32(headed[20:]))
-	assert.Equal(t, uint32(1<<31), binary.LittleEndian.Uint32(headed[len(headed)-12:]))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	empty := APE{Header: true}.Bytes()
-
-	assert.Len(t, empty, 64)
-	assert.Zero(t, binary.LittleEndian.Uint32(empty[16:]))
-	assert.Zero(t, binary.LittleEndian.Uint32(empty[32+16:]))
-
-	bare := APE{}.Bytes()
-
-	assert.Len(t, bare, 32)
-	assert.Zero(t, binary.LittleEndian.Uint32(bare[16:]))
+			assert.Equal(t, tt.want, tt.tag.Bytes())
+		})
+	}
 }
 
 // TestID3v1 checks the size and magic of an ID3v1 tag.
