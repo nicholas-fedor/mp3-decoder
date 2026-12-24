@@ -238,8 +238,6 @@ fix(container): read Xing, Info and VBRI tags only in Layer III frames
   - <flat bullet>
   ```
 
-- State in the body that `task check` passes, since CI does not run the conformance test. Every CI check must pass too.
-
 ## Semantic Releases
 
 Versions follow [Semantic Versioning](https://semver.org). Fixes go in patch releases and new API in minor releases. Only a breaking change takes a major release, and that holds in v0 too.
