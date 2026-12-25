@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Measure the free-format frame size from the first 8 frames by @nicholas-fedor in [#94](https://github.com/nicholas-fedor/mp3-decoder/pull/94)
 - Keep the last frames of a free-format stream after junk by @nicholas-fedor in [#92](https://github.com/nicholas-fedor/mp3-decoder/pull/92)
 - Measure free-format frames too small for their side information by @nicholas-fedor in [#90](https://github.com/nicholas-fedor/mp3-decoder/pull/90)
 - Keep the audio that a false APEv2 footer claims by @nicholas-fedor in [#88](https://github.com/nicholas-fedor/mp3-decoder/pull/88)
