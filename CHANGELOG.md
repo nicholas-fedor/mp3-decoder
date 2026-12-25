@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Search only bytes that can start a header by @nicholas-fedor in [#96](https://github.com/nicholas-fedor/mp3-decoder/pull/96)
 - Run the missing static checks on pull requests by @nicholas-fedor in [#84](https://github.com/nicholas-fedor/mp3-decoder/pull/84)
 - Correct doc comments and design notes by @nicholas-fedor in [#82](https://github.com/nicholas-fedor/mp3-decoder/pull/82)
 - Decode the signs of Layer III values without branches by @nicholas-fedor in [#76](https://github.com/nicholas-fedor/mp3-decoder/pull/76)
