@@ -17,6 +17,8 @@ import (
 func TestRoundTrip(t *testing.T) {
 	t.Parallel()
 
+	// fields holds the value and the width in bits of each field, in stream order. The last one has the full width
+	// of 32 bits.
 	fields := []struct {
 		value uint32
 		width int

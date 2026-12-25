@@ -24,6 +24,7 @@ func TestReadMPEG1Lengths(t *testing.T) {
 	data := make([]byte, 64)
 
 	for compress, slen := range slens {
+		// tests holds a granule and the number of bits its scalefactors take.
 		tests := []struct {
 			name string
 			info GranuleInfo
@@ -117,6 +118,8 @@ func TestReadLSF(t *testing.T) {
 	short := GranuleInfo{BlockType: ShortBlocks}
 	mixed := GranuleInfo{BlockType: ShortBlocks, MixedBlock: true}
 
+	// tests holds a granule with its header, channel and scalefac_compress, the bits its scalefactors take, and whether
+	// preflag is set. The widths and counts in a name are those of the partitions.
 	tests := []struct {
 		name     string
 		head     frame.Header

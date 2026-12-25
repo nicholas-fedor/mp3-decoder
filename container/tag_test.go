@@ -20,6 +20,7 @@ func TestTagSize(t *testing.T) {
 
 	audio := []byte{0xff, 0xfb, 0x90, 0x00, 1, 2, 3}
 
+	// tests holds the first bytes of a stream and the size of the tag there, or 0 when no tag starts there.
 	tests := []struct {
 		name string
 		head []byte
@@ -33,6 +34,7 @@ func TestTagSize(t *testing.T) {
 		},
 		{"ID3v1", slices.Concat(mp3test.ID3v1(), audio), id3v1Size},
 		{"APE with a header", slices.Concat(mp3test.APE{Items: 40, Header: true}.Bytes(), audio), 40 + 2*apeFooterSize},
+		// The tag starts with its items, which nothing marks as a tag.
 		{"APE without a header", slices.Concat(mp3test.APE{Items: 40}.Bytes(), audio), 0},
 		{"a frame", audio, 0},
 		{"short", []byte("TA"), 0},
@@ -53,6 +55,7 @@ func TestTagSize(t *testing.T) {
 func TestAPEHeaderRejects(t *testing.T) {
 	t.Parallel()
 
+	// tests holds the damage done to the header of a whole tag.
 	tests := []struct {
 		name   string
 		damage func(header []byte)

@@ -150,6 +150,7 @@ func TestPublished(t *testing.T) {
 	assert.Equal(t, 1, zero.Width())
 	assert.Equal(t, Code{Bits: 0, Len: 0}, zero.Code(0, 0))
 
+	// tests holds the number of a big_values table, a pair of values, and the pair's code word.
 	tests := []struct {
 		table, x, y int
 		want        Code

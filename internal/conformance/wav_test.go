@@ -90,6 +90,7 @@ func TestParseWAV(t *testing.T) {
 	data := []byte{0x00, 0x00, 0x80, 0xff, 0xff, 0x7f, 0x01, 0x00, 0x00, 0xff, 0xff, 0xff, 0x12}
 	want := [][]float64{{-1, 1.0 / fullScale}, {float64(fullScale-1) / fullScale, -1.0 / fullScale}}
 
+	// tests holds files whose chunks differ and whose samples are the same.
 	tests := []struct {
 		name string
 		file []byte
@@ -120,6 +121,7 @@ func TestParseWAVErrors(t *testing.T) {
 	otherGUID := extensible24(2)
 	otherGUID.guid = []byte{3}
 
+	// tests holds files, each named for why it is refused.
 	tests := []struct {
 		name string
 		file []byte

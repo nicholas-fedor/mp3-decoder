@@ -14,6 +14,8 @@ import (
 func TestBigValues(t *testing.T) {
 	t.Parallel()
 
+	// tests holds a table, a pair of values, and its bits. The code word comes first, then the linbits and sign of x,
+	// then those of y.
 	tests := []struct {
 		name   string
 		table  int

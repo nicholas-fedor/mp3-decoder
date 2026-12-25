@@ -319,6 +319,7 @@ func TestReadLSFRoundTrip(t *testing.T) {
 	intensity := plain
 	intensity.Extension = 1
 
+	// cases holds a header, a channel, and the method that writes that channel's scalefactors.
 	cases := []struct {
 		name  string
 		head  frame.Header

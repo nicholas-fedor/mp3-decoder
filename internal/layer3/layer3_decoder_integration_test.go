@@ -255,6 +255,7 @@ func TestDecodeErrors(t *testing.T) {
 	mpeg1 := mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer3, Bitrate: 9}
 	broken := mp3test.SideInfo{Granules: [2][2]mp3test.Granule{{{WindowSwitching: true}}}}
 
+	// tests holds a header, its side information, and the error that decoding the frame gives.
 	tests := []struct {
 		want error
 		name string

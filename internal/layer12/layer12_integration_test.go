@@ -29,6 +29,7 @@ const samples = mp3test.Layer1Sets * mp3test.Subbands
 func TestDecode(t *testing.T) {
 	t.Parallel()
 
+	// tests holds the header of the frames.
 	tests := []struct {
 		name string
 		head mp3test.Header

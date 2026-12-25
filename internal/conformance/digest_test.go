@@ -18,6 +18,7 @@ import (
 func TestDigest(t *testing.T) {
 	t.Parallel()
 
+	// tests holds samples and their bytes in hexadecimal, as little-endian 64-bit floats.
 	tests := []struct {
 		name    string
 		decoded [][2]float64

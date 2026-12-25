@@ -19,6 +19,7 @@ func TestTagBytes(t *testing.T) {
 	toc := make([]byte, 100)
 	toc[1] = 9
 
+	// tests holds tags and their bytes.
 	tests := []struct {
 		name string
 		tag  Tag

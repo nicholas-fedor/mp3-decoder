@@ -30,6 +30,8 @@ func TestFrameIndex(t *testing.T) {
 	require.Len(t, index.starts, 3*indexSize/4)
 	assert.Equal(t, uint(2), index.shift)
 
+	// tests holds a frame to find, the nearest indexed frame at or before it, and whether there is one. Every fourth
+	// frame is indexed.
 	tests := []struct {
 		frame, from int64
 		ok          bool

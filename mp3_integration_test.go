@@ -38,7 +38,9 @@ import (
 func TestReferences(t *testing.T) {
 	t.Parallel()
 
+	// ceilings holds the largest RMS difference allowed from each tool.
 	ceilings := map[string]float64{"mpg123": 1.6e-7, "ffmpeg": 4.5e-7}
+	// fixtures holds the tools whose references check each file.
 	fixtures := map[string][]string{
 		"mpeg1-joint.mp3": {"mpg123", "ffmpeg"}, "mpeg1-mono.mp3": {"mpg123", "ffmpeg"},
 		"protected.mp3": {"mpg123", "ffmpeg"}, "free.mp3": {"mpg123"}, "layer2-joint.mp2": {"mpg123"},
@@ -78,6 +80,7 @@ func TestFreeFormatLayer2(t *testing.T) {
 
 	fixed := decodeFile(t, "layer2-384.mp2")
 
+	// Each ceiling is the largest RMS difference allowed from the fixed bitrate.
 	for name, ceiling := range map[string]float64{"layer2-free.mp2": 2e-3, "layer2-free-128.mp2": 2e-2} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -101,6 +104,7 @@ func TestFreeFormatLayer2(t *testing.T) {
 func TestGapless(t *testing.T) {
 	t.Parallel()
 
+	// samples holds the samples per channel each fixture decodes to.
 	samples := map[string]int{
 		"mpeg1-joint.mp3": 22050, "mpeg1-mono.mp3": 22050, "mpeg1-noise.mp3": 22050, "protected.mp3": 22050,
 		"free.mp3": 22050, "mpeg2.mp3": 11025, "mpeg25.mp3": 5184,
@@ -144,6 +148,7 @@ func TestLen(t *testing.T) {
 		data, err := os.ReadFile("testdata/" + name)
 		require.NoError(t, err)
 
+		// streams holds the fixture in each form it is opened in.
 		streams := map[string][]byte{
 			"alone": data,
 			"wrapped in tags": slices.Concat(
@@ -209,6 +214,7 @@ func TestReaders(t *testing.T) {
 
 	want := decodeFile(t, "mpeg1-joint.mp3")
 
+	// sources holds readers of the same bytes.
 	sources := map[string]func() io.Reader{
 		"one byte at a time": func() io.Reader { return iotest.OneByteReader(bytes.NewReader(data)) },
 		"half reads":         func() io.Reader { return iotest.HalfReader(bytes.NewReader(data)) },

@@ -62,6 +62,8 @@ func TestRemoteReadAt(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(len(content)), file.size)
 
+	// tests holds reads in the order they are made, what each gives, and the requests made so far. Opening the file
+	// makes the first one.
 	tests := []struct {
 		name     string
 		off      int
@@ -113,6 +115,7 @@ func TestRemoteReadAtFails(t *testing.T) {
 func TestOpenRemoteErrors(t *testing.T) {
 	t.Parallel()
 
+	// handlers holds the ways a server can answer the first request with something other than the block.
 	handlers := map[string]http.HandlerFunc{
 		"whole file": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("whole")) },
 		"not found":  func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) },

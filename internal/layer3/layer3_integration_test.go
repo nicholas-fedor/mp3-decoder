@@ -95,6 +95,7 @@ func TestParseLayouts(t *testing.T) {
 	lsf := full
 	lsf.ScalefacCompress = 511
 
+	// tests holds a header, its side information, and whether the frame is an MPEG-1 one.
 	tests := []struct {
 		name  string
 		head  mp3test.Header

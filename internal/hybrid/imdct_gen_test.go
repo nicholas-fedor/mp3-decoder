@@ -224,6 +224,8 @@ func kernelSource(t *testing.T) []byte {
 
 	var b bytes.Buffer
 
+	// kernels holds the name and description of each generated function, the names of the factor tables it reads, and
+	// the number of lines it takes.
 	kernels := []struct {
 		name, doc, scale, split, cosines string
 		points                           int

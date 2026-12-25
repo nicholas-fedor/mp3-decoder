@@ -45,6 +45,7 @@ func TestQuantClasses(t *testing.T) {
 func TestAllocationTables(t *testing.T) {
 	t.Parallel()
 
+	// tables holds each allocation table and the number of subbands it codes.
 	tables := map[string]struct {
 		table    allocationTable
 		subbands int

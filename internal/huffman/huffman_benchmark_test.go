@@ -85,6 +85,7 @@ func BenchmarkLookups(b *testing.B) {
 	built := new([lookupSize]uint16)
 	copy(built[:], buildLookups().entries)
 
+	// Each variant holds the entries of every lookup table.
 	for _, variant := range []struct {
 		name    string
 		entries *[lookupSize]uint16
