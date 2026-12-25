@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Tests
 
+- Describe every test table by @nicholas-fedor in [#106](https://github.com/nicholas-fedor/mp3-decoder/pull/106)
 - Benchmark on noise as well as on a tone by @nicholas-fedor in [#98](https://github.com/nicholas-fedor/mp3-decoder/pull/98)
 
 ## [0.2.0] - 2026-11-16
