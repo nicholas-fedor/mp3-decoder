@@ -348,32 +348,54 @@ func readReference(t *testing.T, name string, samples int) [][2]float64 {
 	return want
 }
 
-// TestAllocations checks that reading and seeking allocate nothing once the decoder has started.
+// TestAllocations checks that reading and seeking allocate nothing once the decoder has started, on a
+// stream at a fixed bitrate and on free-format tracks with frames of two sizes.
 //
 // It runs alone, since allocations are counted across the whole program.
 func TestAllocations(t *testing.T) {
 	data, err := os.ReadFile("testdata/mpeg1-joint.mp3")
 	require.NoError(t, err)
 
-	decoder, err := mp3.Open(t.Context(), bytes.NewReader(slices.Concat(data, data, data, data)))
-	require.NoError(t, err)
+	small, _ := audioFrames(t, "layer2-free-128.mp2")
+	large, _ := audioFrames(t, "layer2-free.mp2")
 
-	buffer := make([][2]float64, frame.MaxSamples)
+	// tests holds streams of at least 80 frames.
+	tests := []struct {
+		name   string
+		stream []byte
+	}{
+		{"fixed bitrate", slices.Repeat(data, 4)},
+		{"free-format tracks", slices.Repeat(slices.Concat(small, large), 2)},
+	}
 
-	_, err = decoder.Read(buffer)
-	require.NoError(t, err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			decoder, err := mp3.Open(t.Context(), bytes.NewReader(tt.stream))
+			require.NoError(t, err)
 
-	reads := testing.AllocsPerRun(20, func() {
-		_, err = decoder.Read(buffer)
-	})
-	require.NoError(t, err)
-	assert.Zero(t, reads, "allocations per Read")
+			buffer := make([][2]float64, frame.MaxSamples)
 
-	sample := int64(0)
-	seeks := testing.AllocsPerRun(20, func() {
-		sample = (sample + 30011) % 80000
-		err = decoder.Seek(t.Context(), sample)
-	})
-	require.NoError(t, err)
-	assert.Zero(t, seeks, "allocations per Seek")
+			_, err = decoder.Read(buffer)
+			require.NoError(t, err)
+
+			// The average is rounded down, so each run makes many calls and one allocation among them counts.
+			reads := testing.AllocsPerRun(1, func() {
+				for range 39 {
+					_, err = decoder.Read(buffer)
+				}
+			})
+			require.NoError(t, err)
+			assert.Zero(t, reads, "allocations per Read")
+
+			sample := int64(0)
+			seeks := testing.AllocsPerRun(1, func() {
+				for range 20 {
+					sample = (sample + 30011) % 80000
+					err = decoder.Seek(t.Context(), sample)
+				}
+			})
+			require.NoError(t, err)
+			assert.Zero(t, seeks, "allocations per Seek")
+		})
+	}
 }

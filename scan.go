@@ -26,11 +26,16 @@ type scanner struct {
 	source source
 	// tag is the stream's Xing, Info or VBRI tag, or the zero value when its first frame holds none.
 	tag container.Info
-	// first is the header of the stream's first frame. Its bitrate gives every free-format frame its
-	// size.
+	// first is the header of the stream's first frame.
 	first frame.Header
+	// track is the first header with the bitrate of the last frame found, which sizes the next one.
+	track frame.Header
+	// smallest is the first header with the lowest bitrate of the free-format frames found.
+	smallest frame.Header
 	// frames is the number of the next frame.
 	frames int64
+	// found is the number of frames found so far, which a seek back does not lower.
+	found int64
 	// resyncing reports whether bytes before the next frame were passed over as damage or junk. It
 	// stays set when a read error stops the search for that frame, so the search can carry on.
 	resyncing bool
@@ -87,7 +92,7 @@ func (s *scanner) countFrames(ctx context.Context) (int64, error) {
 //   - error: [io.EOF] at the end of the stream, a read error, or the context's error. After either of
 //     the last two, the next call carries on from where this one stopped.
 func (s *scanner) frame(ctx context.Context) (frame.Header, []byte, bool, error) {
-	s.index.add(s.frames, s.source.passed)
+	s.index.add(s.frames, searchStart{offset: s.source.passed, bitrate: s.track.Bitrate})
 
 	head, err := s.nextFrame(ctx)
 	if err != nil {
@@ -95,7 +100,13 @@ func (s *scanner) frame(ctx context.Context) (frame.Header, []byte, bool, error)
 	}
 
 	if head.Free {
-		head.Bitrate = s.first.Bitrate
+		head.Bitrate, err = s.measure(ctx)
+		if err != nil {
+			return frame.Header{}, nil, false, err
+		}
+
+		s.track.Bitrate = head.Bitrate
+		s.smallest.Bitrate = min(s.smallest.Bitrate, head.Bitrate)
 	}
 
 	size := head.Size()
@@ -119,6 +130,8 @@ func (s *scanner) frame(ctx context.Context) (frame.Header, []byte, bool, error)
 
 	s.frames++
 
+	s.found = max(s.found, s.frames)
+
 	resynced := s.resyncing
 
 	s.resyncing = false
@@ -126,26 +139,30 @@ func (s *scanner) frame(ctx context.Context) (frame.Header, []byte, bool, error)
 	return head, data, resynced, nil
 }
 
-// measure gives the first header of a free-format stream the bitrate that the frames after it give.
+// measure finds the stream's bitrate at its position, and reads until it is final or the stream ends.
 //
 // Parameters:
 //   - ctx: cancels the reading.
 //
 // Returns:
+//   - int: the bitrate in bit/s.
 //   - error: a read error, or the context's error.
-func (s *scanner) measure(ctx context.Context) error {
+func (s *scanner) measure(ctx context.Context) (int, error) {
+	// Two frames and a header are enough unless the size changes. The room for more headers covers padding.
+	wanted := 2 * (s.track.Size() + 2*frame.HeaderSize) //nolint:mnd // The frame and the one after it.
+
 	for {
-		bitrate, final := s.first.StreamBitrate(s.source.bytes())
-		if final || s.source.ended {
-			s.first.Bitrate = bitrate
-
-			return nil
-		}
-
-		err := s.source.ensure(ctx, min(len(s.source.bytes())+readSize, frame.StreamHeadSize))
+		err := s.source.ensure(ctx, wanted)
 		if err != nil {
-			return err
+			return 0, err
 		}
+
+		bitrate, final := s.track.StreamBitrate(s.source.bytes())
+		if final || s.source.ended {
+			return bitrate, nil
+		}
+
+		wanted = min(len(s.source.bytes())+readSize, frame.StreamHeadSize)
 	}
 }
 
@@ -209,13 +226,14 @@ func (s *scanner) open(ctx context.Context) error {
 	case err != nil:
 		return err
 	default:
-		s.first = head
 	}
 
-	err = s.measure(ctx)
+	head.Bitrate, err = s.measure(ctx)
 	if err != nil {
 		return err
 	}
+
+	s.first, s.track, s.smallest = head, head, head
 
 	// A header was found one frame size after another, so the first frame's bytes are all buffered.
 	info, ok := container.ParseInfo(s.first, s.source.bytes()[:s.first.Size()])
@@ -227,8 +245,27 @@ func (s *scanner) open(ctx context.Context) error {
 	return nil
 }
 
-// resync passes over bytes that are not a frame of the stream, to the next frame that the header
-// after it confirms.
+// preroll moves to where decoding must start for a file's frame to decode as in the whole stream.
+//
+// Parameters:
+//   - ctx: cancels the seek.
+//   - target: the frame's number.
+//
+// Returns:
+//   - error: a read or seek error, or the context's error.
+func (s *scanner) preroll(ctx context.Context, target int64) error {
+	if s.first.Free && target > s.found {
+		// A track not found yet may hold smaller frames, and then more of them must be decoded.
+		err := s.seek(ctx, target)
+		if err != nil {
+			return err
+		}
+	}
+
+	return s.seek(ctx, max(target-int64(s.smallest.Preroll()), 0))
+}
+
+// resync passes over bytes that are not a frame of the stream, to the next frame a header confirms.
 //
 // The stream ends where a confirmed frame of another stream starts.
 //
@@ -253,7 +290,7 @@ func (s *scanner) resync(ctx context.Context) (frame.Header, error) {
 
 // scan searches for the next frame that the header after it confirms and stops at it.
 //
-// Once the first frame is found, its header gives the frame size of a free-format stream.
+// After the first frame, a free-format frame is expected to have the size of the one before it.
 //
 // When the bytes buffered end before confirming a frame, the search reads more. When the stream has
 // ended, the frame is measured as the first one is. The search moves past its header when that does
@@ -268,7 +305,7 @@ func (s *scanner) resync(ctx context.Context) (frame.Header, error) {
 //     error.
 func (s *scanner) scan(ctx context.Context) (frame.Header, error) {
 	for {
-		at, head, ok := s.first.FindNext(s.source.bytes(), nil)
+		at, head, ok := s.track.FindNext(s.source.bytes(), nil)
 		s.source.consume(at)
 
 		switch {
@@ -311,14 +348,14 @@ func (s *scanner) seek(ctx context.Context, target int64) error {
 		return fmt.Errorf("seek frame: %w", err)
 	}
 
-	from, offset, ok := s.index.before(target)
+	from, start, ok := s.index.before(target)
 	if ok && (target < s.frames || from > s.frames) {
-		err = s.source.seek(offset)
+		err = s.source.seek(start.offset)
 		if err != nil {
 			return err
 		}
 
-		s.frames, s.resyncing = from, false
+		s.frames, s.track.Bitrate, s.resyncing = from, start.bitrate, false
 	}
 
 	for s.frames < target {

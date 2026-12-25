@@ -200,7 +200,12 @@ func (s *source) seek(offset int64) error {
 		return fmt.Errorf("seek stream: %w", err)
 	}
 
-	s.limit = io.LimitedReader{R: s.file, N: s.end - offset}
+	if s.limit.R == nil {
+		// Go allocates now and then when it converts the file, so that happens only once.
+		s.limit.R = s.file
+	}
+
+	s.limit.N = s.end - offset
 	s.reader = &s.limit
 	s.buffer, s.at, s.skip, s.passed, s.ended = s.buffer[:0], 0, 0, offset, false
 

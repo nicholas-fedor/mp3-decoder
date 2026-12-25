@@ -21,13 +21,13 @@ func TestFrameIndex(t *testing.T) {
 	assert.False(t, ok, "an empty index has an entry")
 
 	for frame := range int64(3 * indexSize) {
-		index.add(frame, 10*frame)
-		index.add(frame, -1) // A frame found again keeps its entry.
+		index.add(frame, searchStart{offset: 10 * frame, bitrate: int(frame)})
+		index.add(frame, searchStart{offset: -1}) // A frame found again keeps its entry.
 	}
 
-	index.add(5*indexSize, -1) // A frame past the next one taken is not indexed.
+	index.add(5*indexSize, searchStart{offset: -1}) // A frame past the next one taken is not indexed.
 
-	require.Len(t, index.offsets, 3*indexSize/4)
+	require.Len(t, index.starts, 3*indexSize/4)
 	assert.Equal(t, uint(2), index.shift)
 
 	tests := []struct {
@@ -44,12 +44,12 @@ func TestFrameIndex(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		from, offset, ok := index.before(tt.frame)
+		from, start, ok := index.before(tt.frame)
 		assert.Equal(t, tt.ok, ok, "frame %d", tt.frame)
 
 		if tt.ok {
 			assert.Equal(t, tt.from, from, "frame %d", tt.frame)
-			assert.Equal(t, 10*tt.from, offset, "frame %d", tt.frame)
+			assert.Equal(t, searchStart{offset: 10 * tt.from, bitrate: int(tt.from)}, start, "frame %d", tt.frame)
 		}
 	}
 }

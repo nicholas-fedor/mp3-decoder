@@ -240,7 +240,8 @@ func (h Header) DataAt() int {
 // MinSize returns the size of the smallest frame that the header's stream can hold.
 //
 // The frames of a stream may change their bitrate, so the smallest is a frame at the lowest bitrate
-// of its version and layer, with no padding. A free-format stream keeps its bitrate.
+// of its version and layer, with no padding. A free-format header gives the size of its own
+// track's frames.
 //
 // Returns:
 //   - int: the size in bytes, header included, or 0 when the bitrate of a free-format stream is
@@ -270,7 +271,8 @@ func (h Header) MinSize() int {
 // the next two, so the two granules before the frame must also decode from their own main data.
 //
 // The count can fall short when one of the frames decoded first fails to decode, or when free-format
-// frames hold no main data. For a free-format header that [Find] has not measured, it assumes
+// frames hold no main data. In a stream of several free-format tracks, take the count from the track
+// with the smallest frames. For a free-format header that [Find] has not measured, it assumes
 // that each frame holds 1 byte of main data, so it can be far larger than needed.
 //
 // Returns:

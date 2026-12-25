@@ -24,7 +24,7 @@ const (
 // measuredFrames is the number of frames measured to find the bitrate of a free-format stream.
 const measuredFrames = 8
 
-// StreamHeadSize is the most bytes [Header.StreamBitrate] reads to find a stream's bitrate.
+// StreamHeadSize is the most bytes [Header.StreamBitrate] reads.
 const StreamHeadSize = measuredFrames * MaxSize
 
 // Find finds the first frame in window that the header after it confirms.
@@ -85,55 +85,46 @@ func (h Header) FindNext(window []byte, accept func(Header) bool) (int, Header, 
 	return at, head, false
 }
 
-// StreamBitrate returns the bitrate that the frames in window give the header's free-format stream.
+// StreamBitrate returns the bitrate that a stream has from the frame at the start of window on.
 //
-// [Find] measures one frame, so damage right after that frame can give it a wrong bitrate. This
-// measures the first 8 frames it can and lets them vote on the size. A frame counts twice for the
-// size it measures. A frame before a destroyed header measures a multiple of the stream's frame
-// size, so it counts once for each size it is a multiple of. The smaller of two sizes that tie wins.
+// The header is that of the frame before, or the zero Header at the start of the stream.
 //
-// The stream ends where a confirmed frame of another stream starts, so no frame after that counts.
+// [Find] measures one free-format frame, so damage right after that frame can give it a wrong bitrate.
+// At the start of a free-format stream, the first 8 frames that can be measured therefore vote on the
+// bitrate. Later, a track with frames of another size may start. The stream then takes another bitrate
+// only when the frame itself measures it and the 8 frames from there on vote for it. A track of fewer
+// than 10 frames at the end of the stream is too short for that.
 //
 // Parameters:
-//   - window: the first bytes of the stream, of which at most [StreamHeadSize] are read.
+//   - window: the bytes from the frame's header onward, of which at most [StreamHeadSize] are read.
 //
 // Returns:
-//   - int: the bitrate in bit/s, or the header's own when no frame can be measured or the stream is
-//     not free format.
+//   - int: the bitrate in bit/s. It is the header's own while nothing shows another one, and 0 when that
+//     is unknown too.
 //   - bool: whether the bitrate is final. Otherwise a longer window may give another one.
 func (h Header) StreamBitrate(window []byte) (int, bool) {
-	if !h.Free {
-		return h.Bitrate, true
+	head, ok := Parse(window)
+	if !ok || !head.Free {
+		return head.Bitrate, len(window) >= HeaderSize
 	}
 
 	window = window[:min(len(window), StreamHeadSize)]
 
-	sizes, final := h.measureFrames(window)
-
-	slices.Sort(sizes)
-
-	bitrate, most := h.Bitrate, 0
-
-	for _, size := range sizes {
-		votes := 0
-
-		for _, other := range sizes {
-			if other == size {
-				votes++
-			}
-
-			// A multiple also holds the padding of the frames it spans, up to one slot for each after the first.
-			if other%size <= (other/size-1)*h.slot() {
-				votes++
-			}
-		}
-
-		if votes > most {
-			bitrate, most = h.freeBitrate(size), votes
-		}
+	if h.Bitrate == 0 || !h.SameStream(head) {
+		return head.vote(window)
 	}
 
-	return bitrate, final || len(window) == StreamHeadSize
+	measured, judged := measure(window, head)
+	if judged != confirmed || measured.Bitrate == h.Bitrate {
+		return h.Bitrate, judged != undecided
+	}
+
+	bitrate, final := head.vote(window)
+	if final && bitrate == measured.Bitrate {
+		return bitrate, true
+	}
+
+	return h.Bitrate, final
 }
 
 // measureFrames measures the first 8 frames of the header's free-format stream that window can
@@ -141,12 +132,12 @@ func (h Header) StreamBitrate(window []byte) (int, bool) {
 //
 // Parameters:
 //   - window: the bytes to search.
+//   - sizes: an empty slice with room for 8 sizes, which spares an allocation.
 //
 // Returns:
 //   - []int: the sizes of the frames without padding, in bytes.
 //   - bool: whether a longer window gives the same sizes.
-func (h Header) measureFrames(window []byte) ([]int, bool) {
-	sizes := make([]int, 0, measuredFrames)
+func (h Header) measureFrames(window []byte, sizes []int) ([]int, bool) {
 	decided := true
 
 	at, head, ok := nextHeader(window, 0, nil)
@@ -312,4 +303,48 @@ func (h Header) freeBitrate(spacing int) int {
 	bits := spacing * bitsPerByte * h.SampleRate
 
 	return (bits + h.Samples() - 1) / h.Samples()
+}
+
+// vote returns the bitrate that the first 8 frames measured in window give a free-format stream.
+//
+// A frame counts twice for the size it measures. A frame before a destroyed header measures a multiple
+// of the stream's frame size, so it counts once for each size it is a multiple of. The smaller of two
+// sizes that tie wins. The stream ends where a confirmed frame of another stream starts, so no frame
+// after that counts.
+//
+// Parameters:
+//   - window: the bytes from the header onward, at most [StreamHeadSize] of them.
+//
+// Returns:
+//   - int: the bitrate in bit/s, or 0 when no frame can be measured.
+//   - bool: whether the bitrate is final. Otherwise a longer window may give another one.
+func (h Header) vote(window []byte) (int, bool) {
+	var measured [measuredFrames]int
+
+	sizes, final := h.measureFrames(window, measured[:0])
+
+	slices.Sort(sizes)
+
+	bitrate, most := 0, 0
+
+	for _, size := range sizes {
+		votes := 0
+
+		for _, other := range sizes {
+			if other == size {
+				votes++
+			}
+
+			// A multiple also holds the padding of the frames it spans, up to one slot for each after the first.
+			if other%size <= (other/size-1)*h.slot() {
+				votes++
+			}
+		}
+
+		if votes > most {
+			bitrate, most = h.freeBitrate(size), votes
+		}
+	}
+
+	return bitrate, final || len(window) == StreamHeadSize
 }

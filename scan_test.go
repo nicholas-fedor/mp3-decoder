@@ -167,6 +167,44 @@ func TestScannerSeek(t *testing.T) {
 	assert.Equal(t, int64(5), walker.frames)
 }
 
+// TestScannerPreroll checks that a seek starts early enough for the smallest frames before the one
+// wanted, even when no walk has met them yet.
+//
+// The tag counts every frame of three free-format tracks, so opening the file walks none of them. The
+// frames of the second track are large enough for the tag's count to fit the audio. Those of the third
+// have room for 212 bytes of main data after a CRC, so 3 of them hold the 511 bytes a frame reaches
+// back.
+func TestScannerPreroll(t *testing.T) {
+	t.Parallel()
+
+	audio := slices.Concat(
+		slices.Repeat(freeHead.Frame(500), 20),
+		slices.Repeat(freeHead.Frame(900), 20),
+		slices.Repeat(freeHead.Frame(250), 20),
+	)
+	tag := mp3test.Place(freeHead.Frame(500), frame.HeaderSize+32, mp3test.Tag{
+		Magic: "Info", Flags: mp3test.HasFrames | mp3test.HasBytes, Frames: 60, Size: uint32(500 + len(audio)),
+	}.Bytes())
+
+	file := bytes.NewReader(slices.Concat(tag, audio))
+	walker := scanner{source: source{reader: file, file: file, end: file.Size()}}
+
+	require.NoError(t, walker.open(t.Context()))
+
+	count, err := walker.countFrames(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, int64(60), count)
+	require.Zero(t, walker.frames)
+
+	require.NoError(t, walker.preroll(t.Context(), 55))
+	assert.Equal(t, int64(51), walker.frames)
+	assert.Equal(t, 250, walker.track.Size())
+
+	require.NoError(t, walker.preroll(t.Context(), 10))
+	assert.Equal(t, int64(6), walker.frames)
+	assert.Equal(t, 500, walker.track.Size())
+}
+
 // TestScannerSeekAfterError checks that a seek forgets the junk or the tag in which a read error
 // stopped the scanner.
 func TestScannerSeekAfterError(t *testing.T) {
