@@ -54,6 +54,7 @@ func TestStats(t *testing.T) {
 	free, freeStarts := audioFrames(t, "layer2-free.mp2")
 	freeJunk := insert(free, freeStarts[len(freeStarts)-2], []byte("junk!"))
 
+	// tests holds streams and what the decoder counts in each.
 	tests := []struct {
 		name string
 		data []byte

@@ -32,6 +32,7 @@ func TestDecodeLayer2(t *testing.T) {
 		}
 	}
 
+	// tests holds the header of the frames, whose fields select the allocation table and the bound.
 	tests := []struct {
 		name string
 		head mp3test.Header
@@ -120,6 +121,7 @@ func TestDecodeLayer2CRC(t *testing.T) {
 func TestReadCodes(t *testing.T) {
 	t.Parallel()
 
+	// tests holds a word of a class, its width in bits, the three codes it gives, and whether they are valid.
 	tests := []struct {
 		name  string
 		class quantClass
@@ -175,6 +177,7 @@ func TestReadGranuleUngroupable(t *testing.T) {
 func TestReadLayer2Scalefactors(t *testing.T) {
 	t.Parallel()
 
+	// want holds the scalefactor of each part under each selection, from the scalefactors 1, 2 and 3 in the stream.
 	want := map[uint32][layer2Parts]uint32{
 		eachPart: {1, 2, 3}, firstPair: {1, 1, 2}, allParts: {1, 1, 1}, lastPair: {1, 2, 2},
 	}

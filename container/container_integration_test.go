@@ -21,6 +21,7 @@ import (
 func TestEncodedFiles(t *testing.T) {
 	t.Parallel()
 
+	// tests holds files and the number of frames each file's tag counts.
 	tests := []struct {
 		file   string
 		frames int64

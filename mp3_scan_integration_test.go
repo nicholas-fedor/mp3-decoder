@@ -32,6 +32,7 @@ func TestTags(t *testing.T) {
 		mp3test.ID3v2{Body: 300, Footer: true}.Bytes(), mp3test.ID3v1(), mp3test.APE{Items: 40, Header: true}.Bytes(),
 	)
 
+	// tests holds the fixture with tags in each place.
 	tests := []struct {
 		name   string
 		stream []byte
@@ -229,6 +230,7 @@ func TestReadRetried(t *testing.T) {
 func TestLargestFrames(t *testing.T) {
 	t.Parallel()
 
+	// tests holds each layer, the size of its largest unpadded frame, and the samples per channel of a frame.
 	tests := []struct {
 		name    string
 		layer   uint32

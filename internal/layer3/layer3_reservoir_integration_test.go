@@ -37,6 +37,7 @@ func TestMainDataSequences(t *testing.T) {
 	long := counting(600)
 	huge := counting(frame.MaxSize + 10)
 
+	// tests holds the frames given to one reservoir, in order.
 	tests := []struct {
 		name  string
 		steps []step

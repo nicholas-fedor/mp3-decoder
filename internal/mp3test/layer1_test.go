@@ -24,6 +24,8 @@ func TestLayer1AudioSizes(t *testing.T) {
 		}
 	}
 
+	// tests holds a header and two sizes of its audio data in bits. Every allocation is 0 in the first and 1 in the
+	// second.
 	tests := []struct {
 		name  string
 		head  Header

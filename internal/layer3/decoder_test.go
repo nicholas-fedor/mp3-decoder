@@ -22,6 +22,7 @@ func TestHybridBlock(t *testing.T) {
 		return hybrid.Block{Long: long, Mixed: mixed, Window: window}
 	}
 
+	// tests holds a granule, its sampling frequency, and the block the filterbank takes.
 	tests := []struct {
 		name string
 		info GranuleInfo

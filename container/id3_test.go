@@ -13,6 +13,7 @@ import (
 func TestID3v2Size(t *testing.T) {
 	t.Parallel()
 
+	// tests holds the first bytes of a stream and the size of the tag there, or 0 when no tag starts there.
 	tests := []struct {
 		name string
 		head []byte

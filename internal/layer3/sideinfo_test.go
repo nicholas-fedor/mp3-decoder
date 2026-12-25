@@ -26,6 +26,7 @@ func granuleBits(lay layout) int {
 func TestLayoutSizes(t *testing.T) {
 	t.Parallel()
 
+	// tests holds a layout, a number of channels, and the size of the side information in bytes.
 	tests := []struct {
 		name     string
 		lay      layout

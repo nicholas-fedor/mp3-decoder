@@ -16,6 +16,7 @@ import (
 func TestRegions(t *testing.T) {
 	t.Parallel()
 
+	// tests holds a granule, its sampling frequency, and the first lines of region1 and region2.
 	tests := []struct {
 		name    string
 		info    GranuleInfo

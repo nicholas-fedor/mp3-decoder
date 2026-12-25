@@ -187,6 +187,7 @@ func TestStereoLowerTopBands(t *testing.T) {
 	// Band 20 holds position 3, whose odd value scales the left channel by 2^(-2/4).
 	factors.values[20], factors.widest[20] = 3, 7
 
+	// tests holds the one line that is not 0 in the right channel, and what line 575 of each channel becomes.
 	tests := []struct {
 		name      string
 		rightLine int

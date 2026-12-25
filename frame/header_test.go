@@ -16,6 +16,7 @@ import (
 func TestParse(t *testing.T) {
 	t.Parallel()
 
+	// tests holds the bytes of a header, what they parse to, and whether they are valid.
 	tests := []struct {
 		name string
 		head []byte
@@ -121,6 +122,7 @@ func TestParse(t *testing.T) {
 func TestHeaderSize(t *testing.T) {
 	t.Parallel()
 
+	// tests holds headers and the size of the frame each starts, or 0 when its bitrate is not known.
 	tests := []struct {
 		name string
 		head Header
@@ -206,6 +208,7 @@ func closedFormSize(h Header) int {
 func TestHeaderSamples(t *testing.T) {
 	t.Parallel()
 
+	// tests holds each version and layer and the samples per channel of a frame.
 	tests := []struct {
 		version Version
 		layer   Layer
@@ -243,6 +246,7 @@ func TestHeaderChannels(t *testing.T) {
 func TestHeaderSideInfoSize(t *testing.T) {
 	t.Parallel()
 
+	// tests holds headers and the size of the side information after each.
 	tests := []struct {
 		head Header
 		want int
@@ -278,6 +282,8 @@ func TestHeaderDataAt(t *testing.T) {
 func TestHeaderMinSize(t *testing.T) {
 	t.Parallel()
 
+	// tests holds a header of a stream, the size of the stream's smallest frame, and the bytes that frame leaves for
+	// main data or audio data.
 	tests := []struct {
 		name string
 		head Header
@@ -311,6 +317,7 @@ func TestHeaderMinSize(t *testing.T) {
 func TestHeaderPreroll(t *testing.T) {
 	t.Parallel()
 
+	// tests holds a header of a stream and the number of frames to decode before a sample.
 	tests := []struct {
 		name string
 		head Header
@@ -345,6 +352,7 @@ func TestHeaderSameStream(t *testing.T) {
 
 	base := Header{SampleRate: 44100, Bitrate: 128000, Version: MPEG1, Layer: Layer3, Mode: JointStereo}
 
+	// same holds headers that a stream starting with the base header may also hold.
 	same := []Header{
 		{SampleRate: 44100, Bitrate: 320000, Version: MPEG1, Layer: Layer3, Mode: JointStereo},
 		{SampleRate: 44100, Bitrate: 128000, Version: MPEG1, Layer: Layer3, Mode: Mono, Padding: true},
@@ -353,6 +361,7 @@ func TestHeaderSameStream(t *testing.T) {
 		assert.True(t, base.SameStream(other), "%+v", other)
 	}
 
+	// differ holds headers that belong to another stream.
 	differ := []Header{
 		{SampleRate: 48000, Bitrate: 128000, Version: MPEG1, Layer: Layer3},
 		{SampleRate: 44100, Bitrate: 128000, Version: MPEG1, Layer: Layer2},

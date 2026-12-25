@@ -35,6 +35,7 @@ func TestParseInfo(t *testing.T) {
 
 	toc := make([]byte, tocSize)
 
+	// tests holds the first frame of a stream and what its tag gives.
 	tests := []struct {
 		name string
 		data []byte
@@ -156,6 +157,7 @@ func TestInfoOffsetAt(t *testing.T) {
 
 	info := Info{TOC: toc}
 
+	// tests holds fractions of the playing time and the byte each falls on in a stream of 25600 bytes.
 	tests := []struct {
 		name     string
 		fraction float64

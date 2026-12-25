@@ -26,6 +26,7 @@ func TestOpenStream(t *testing.T) {
 	tag := frames(stereoHead, 1)
 	mp3test.Place(tag, frame.HeaderSize+32, mp3test.Tag{Magic: "Info", Flags: mp3test.HasFrames, Frames: 3}.Bytes())
 
+	// tests holds streams and the samples per channel each gives.
 	tests := []struct {
 		name    string
 		data    []byte
@@ -65,6 +66,7 @@ func TestOpenStream(t *testing.T) {
 func TestOpenStreamErrors(t *testing.T) {
 	t.Parallel()
 
+	// tests holds sources, the error that opening each gives, and whether the context is canceled first.
 	tests := []struct {
 		source   io.Reader
 		want     error
@@ -121,6 +123,7 @@ func TestOpen(t *testing.T) {
 	}
 	counts := uint32(mp3test.HasFrames | mp3test.HasBytes)
 
+	// tests holds files, the length each reports, and the samples per channel it decodes to.
 	tests := []struct {
 		name    string
 		data    []byte
@@ -218,6 +221,7 @@ func TestInfo(t *testing.T) {
 	mono := lsfHead
 	mono.Mode = mp3test.Mono
 
+	// tests holds streams and what each reports.
 	tests := []struct {
 		name string
 		data []byte
@@ -241,6 +245,8 @@ func TestOpenErrors(t *testing.T) {
 
 	long := frames(stereoHead, 30)
 
+	// tests holds files, the error that opening each gives, and whether the context is canceled first. A row that names
+	// a seek or a read lets the ones before it succeed.
 	tests := []struct {
 		file     io.ReadSeeker
 		want     error
@@ -296,6 +302,7 @@ func TestSeekErrors(t *testing.T) {
 
 	trusted := slices.Concat(first, frames(stereoHead, 200))
 
+	// tests holds files that open, what stops the seek in each, and whether the context is canceled first.
 	tests := []struct {
 		file     io.ReadSeeker
 		name     string
@@ -342,6 +349,7 @@ func TestReadEnds(t *testing.T) {
 		Granules: [2][2]mp3test.Granule{{{WindowSwitching: true, BlockType: 0}}},
 	}))
 
+	// tests holds streams and the samples per channel each gives before its end.
 	tests := []struct {
 		name    string
 		data    []byte
@@ -420,6 +428,7 @@ func TestReadEnds(t *testing.T) {
 		assert.Len(t, got, 3*frame.MaxSamples/2)
 	})
 
+	// sources holds the bytes a source hands out before it fails. Each holds two whole frames.
 	sources := map[string][]byte{
 		"a source failing within a frame":   frames(stereoHead, 3)[:1000],
 		"a source failing between frames":   frames(stereoHead, 3)[:834],

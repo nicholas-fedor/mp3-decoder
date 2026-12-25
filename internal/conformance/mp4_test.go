@@ -37,6 +37,7 @@ func TestMP4Frames(t *testing.T) {
 	samples := [][]byte{[]byte("one"), []byte("two"), []byte("three!"), []byte("four"), []byte("five")}
 	even := [][]byte{[]byte("aaaa"), []byte("bbbb"), []byte("cccc")}
 
+	// valid holds the layout of a file and the bytes of its samples end to end.
 	valid := []struct {
 		name   string
 		layout mp4Layout
@@ -77,6 +78,7 @@ func TestMP4Frames(t *testing.T) {
 
 	file := mp4File(mp4Layout{samples: samples, runs: [][2]uint32{{1, 5}}, chunks: 1})
 
+	// invalid holds malformed files, each under what is wrong with it.
 	invalid := map[string][]byte{
 		"no moov":                   []byte("\x00\x00\x00\x08free"),
 		"cut short":                 file[:len(file)/2],

@@ -20,6 +20,7 @@ func TestMeasure(t *testing.T) {
 
 	decoded := [][2]float64{{1.5, -2}, {0.5, -0.5}, {0.25, -0.25}, {0, 0.125}, {-1, 0.75}}
 
+	// tests holds a reference, its waveform, and the difference of each channel from the decoded output.
 	tests := []struct {
 		name string
 		ref  Reference
@@ -71,6 +72,7 @@ func TestMeasureErrors(t *testing.T) {
 
 	decoded := make([][2]float64, 4)
 
+	// tests holds a reference and its waveform, and the error that measuring them gives.
 	tests := []struct {
 		name string
 		ref  Reference

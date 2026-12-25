@@ -18,6 +18,7 @@ func TestMPEG1ScalefactorLengths(t *testing.T) {
 	for compress := range uint32(16) {
 		first, second := slen1[compress], slen2[compress]
 
+		// tests holds a granule, the groups it reuses, and the number of bits written.
 		tests := []struct {
 			name    string
 			granule Granule

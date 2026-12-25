@@ -23,6 +23,7 @@ func TestPaddingOf(t *testing.T) {
 		return container.Info{Frames: frames, Delay: delay, Padding: padding, Gapless: true}
 	}
 
+	// tests holds what a tag gives and the padding that follows from it.
 	tests := []struct {
 		name string
 		info container.Info
@@ -58,6 +59,8 @@ func TestPaddingKeep(t *testing.T) {
 
 	lame := encoderPadding{skip: 1105, discard: 23155, resume: 24192}
 
+	// tests holds the padding of a stream, a frame's first sample and length, and the range of its samples that is
+	// kept.
 	tests := []struct {
 		name     string
 		padding  encoderPadding
@@ -94,6 +97,7 @@ func TestPaddingLocate(t *testing.T) {
 
 	lame := encoderPadding{skip: 1105, discard: 23155, resume: 24192}
 
+	// tests holds the padding of a stream, the number of a kept sample from 0 on, and its position in the stream.
 	tests := []struct {
 		name    string
 		padding encoderPadding

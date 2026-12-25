@@ -15,6 +15,7 @@ import (
 func TestJointBound(t *testing.T) {
 	t.Parallel()
 
+	// tests holds headers and the first subband both channels share. At 32 they share none.
 	tests := []struct {
 		name string
 		head frame.Header

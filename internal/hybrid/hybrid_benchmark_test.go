@@ -11,6 +11,7 @@ import (
 // BenchmarkTransform measures transforming one channel's granule of random lines in long blocks
 // and in short blocks.
 func BenchmarkTransform(b *testing.B) {
+	// Each row holds the kind of block to transform.
 	for _, bench := range []struct {
 		name  string
 		block Block

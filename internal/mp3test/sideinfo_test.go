@@ -14,6 +14,7 @@ import (
 func TestSideInfoSizes(t *testing.T) {
 	t.Parallel()
 
+	// tests holds headers and the size of the side information after each.
 	tests := []struct {
 		name string
 		head Header

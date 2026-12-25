@@ -20,6 +20,7 @@ func TestExactValues(t *testing.T) {
 	half.Sqrt(half).Quo(half, big.NewFloat(2))
 	root, _ := half.Float64()
 
+	// tests holds the value computed for an angle and its exact value.
 	tests := []struct {
 		name string
 		got  float64

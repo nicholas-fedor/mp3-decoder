@@ -13,6 +13,7 @@ import (
 func TestHeaderBytes(t *testing.T) {
 	t.Parallel()
 
+	// tests holds headers and their bytes.
 	tests := []struct {
 		name string
 		head Header

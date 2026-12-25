@@ -26,6 +26,8 @@ import (
 func TestSpectrumRoundTrip(t *testing.T) {
 	t.Parallel()
 
+	// tests holds a granule, its sampling frequency, the first lines of region1 and region2, and the number of count1
+	// quadruples.
 	tests := []struct {
 		name   string
 		info   layer3.GranuleInfo

@@ -91,6 +91,8 @@ func TestChooseRoot(t *testing.T) {
 	t.Parallel()
 
 	built := buildLookups()
+
+	// tables holds the code words of each table and the lookup table built from them.
 	tables := map[string]struct {
 		words []codeWord
 		ref   lookupRef

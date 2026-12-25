@@ -260,6 +260,9 @@ func TestFetchErrors(t *testing.T) {
 	stored := zipOf(t, member{name: "compressedMpeg12/add-opt/s1.mpg", data: streamData["s1"], method: zip.Store})
 	damaged := bytes.Replace(stored, streamData["s1"], []byte("first strEam"), 1)
 
+	// tests holds the archives served, the streams to fetch, and what is done to the cache before or during the fetch.
+	// Each row then gives a check of the error, the number of files fetched, and the names left in the cache. An empty
+	// base stands for the server's own URL.
 	tests := []struct {
 		archives map[string][]byte
 		prepare  func(t *testing.T, dir string)

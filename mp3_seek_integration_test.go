@@ -59,6 +59,7 @@ func TestSeek(t *testing.T) {
 	large, _ := audioFrames(t, "free.mp3")
 	small := freeFormat(t, "mpeg1-mono.mp3")
 
+	// streams holds the streams built here, and every fixture under its file name.
 	streams := map[string][]byte{
 		"Layer I":                  layer1Stream(t, 30),
 		"large, then small frames": slices.Concat(large, small),
@@ -73,6 +74,7 @@ func TestSeek(t *testing.T) {
 	}
 
 	for name, data := range streams {
+		// Each row holds the stream in one form it is opened in.
 		for kind, stream := range map[string][]byte{"alone": data, "joined to a copy": slices.Concat(data, data)} {
 			t.Run(name+" "+kind, func(t *testing.T) {
 				t.Parallel()
