@@ -4,27 +4,46 @@
 package frame
 
 import (
+	"bytes"
 	"math/rand/v2"
 	"slices"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/nicholas-fedor/mp3-decoder/internal/mp3test"
 )
 
-// BenchmarkFind measures a search through 64 KiB of random bytes to the two frames after them.
+// BenchmarkFind measures searches for the first confirmed frame.
 func BenchmarkFind(b *testing.B) {
-	noise := make([]byte, 64<<10)
-	rng := rand.New(rand.NewPCG(1, 2))
+	random := make([]byte, 64<<10)
+	_, err := rand.NewChaCha8([32]byte{}).Read(random)
+	require.NoError(b, err)
 
-	for i := range noise {
-		noise[i] = byte(rng.Uint32())
+	two := slices.Repeat(mpeg1Head.Frame(417), 2)
+	free := mp3test.Place(freeHead.Frame(1306), HeaderSize, random[:1302])
+
+	// tests holds windows with a confirmed frame. The false header is a free-format one, and each of
+	// the headers after it has to be ruled out as the next header of its stream.
+	tests := []struct {
+		name   string
+		window []byte
+	}{
+		{"64 KiB of random bytes", slices.Concat(random, two)},
+		{"64 KiB of 0xff bytes", slices.Concat(bytes.Repeat([]byte{0xff}, 64<<10), two)},
+		{"free-format frame", slices.Repeat(free, 3)},
+		{"false header before others", slices.Concat(freeHead.Bytes(), bytes.Repeat(mpeg2Head.Bytes(), 900), two)},
 	}
 
-	window := slices.Concat(noise, mpeg1Head.Frame(417), mpeg1Head.Frame(417))
+	for _, tt := range tests {
+		b.Run(tt.name, func(b *testing.B) {
+			b.SetBytes(int64(len(tt.window)))
 
-	b.SetBytes(int64(len(window)))
-
-	for b.Loop() {
-		if _, _, confirmed := Find(window, nil); !confirmed {
-			b.Fatal("no frame found")
-		}
+			for b.Loop() {
+				if _, _, confirmed := Find(tt.window, nil); !confirmed {
+					b.Fatal("no frame found")
+				}
+			}
+		})
 	}
 }
