@@ -240,33 +240,35 @@ func TestSeekInterrupted(t *testing.T) {
 func TestSeekUnmoved(t *testing.T) {
 	t.Parallel()
 
-	data, err := os.ReadFile("testdata/free.mp3")
-	require.NoError(t, err)
-
-	want := readAll(t, openFile(t, data), 1000)
-
 	// tests holds seeks whose context is canceled first, and one that a failed read stops. The seek to
-	// sample 8500 has no walk, since it decodes first the frame that Read would decode next.
+	// sample 8500 has no walk, since it decodes first the frame that Read would decode next. Only part
+	// of that frame is buffered.
 	tests := []struct {
 		read   error
 		want   error
 		name   string
+		file   string
 		sample int64
 	}{
-		{nil, context.Canceled, "canceled forward", 17000},
-		{nil, context.Canceled, "canceled back", 1000},
-		{errRead, errRead, "a read", 8500},
+		{nil, context.Canceled, "canceled forward", "free.mp3", 17000},
+		{nil, context.Canceled, "canceled back", "free.mp3", 1000},
+		{errRead, errRead, "a read", "layer2-384.mp2", 8500},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
+			data, err := os.ReadFile("testdata/" + tt.file)
+			require.NoError(t, err)
+
+			want := readAll(t, openFile(t, data), 1000)
+
 			file := &interruptedFile{Reader: bytes.NewReader(data), interrupt: nil, at: 0}
 			decoder, err := mp3.Open(t.Context(), file)
 			require.NoError(t, err)
 
-			readFull(t, decoder, make([][2]float64, 5000))
+			readFull(t, decoder, make([][2]float64, 6000))
 
 			counted := decoder.Stats()
 
@@ -283,9 +285,9 @@ func TestSeekUnmoved(t *testing.T) {
 
 			file.interrupt = nil
 
-			assert.Equal(t, int64(5000), decoder.Position())
+			assert.Equal(t, int64(6000), decoder.Position())
 			assert.Equal(t, counted, decoder.Stats())
-			assert.True(t, slices.Equal(want[5000:], readAll(t, decoder, 1000)), "the samples differ")
+			assert.True(t, slices.Equal(want[6000:], readAll(t, decoder, 1000)), "the samples differ")
 		})
 	}
 }

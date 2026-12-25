@@ -29,6 +29,7 @@ func TestScanPastUnconfirmable(t *testing.T) {
 
 	fake := mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer3, Bitrate: 14}.Bytes()
 
+	// tests holds streams with that header before or between their frames, and the frames they give.
 	tests := []struct {
 		name   string
 		stream []byte
@@ -52,17 +53,76 @@ func TestScanPastUnconfirmable(t *testing.T) {
 	}
 }
 
+// TestScanMeasuresFirstFrames checks that a free-format stream keeps its frame size when its first
+// frame measures a wrong one, or when frames of another size follow a stream joined to it.
+//
+// The frames hold 417 bytes. Without the second, fourth and sixth header, the first frame measures
+// twice that size. With two false headers inside it, it measures 100 bytes.
+func TestScanMeasuresFirstFrames(t *testing.T) {
+	t.Parallel()
+
+	lost, lookalike := frames(freeHead, 12), frames(freeHead, 12)
+	for _, at := range []int{1, 3, 5} {
+		clear(lost[at*417 : at*417+frame.HeaderSize])
+	}
+
+	copy(lookalike[100:], freeHead.Bytes())
+	copy(lookalike[200:], freeHead.Bytes())
+
+	joined := slices.Concat(frames(freeHead, 3), frames(stereoHead, 3), slices.Repeat(freeHead.Frame(300), 10))
+
+	// tests holds streams, with the frames each gives and the resyncs that takes.
+	tests := []struct {
+		name    string
+		data    []byte
+		frames  int
+		resyncs int64
+	}{
+		{"headers lost", lost, 9, 3},
+		{"false headers", lookalike, 12, 0},
+		{"another stream after three frames", joined, 3, 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			decoder, err := OpenStream(t.Context(), bytes.NewReader(tt.data))
+			require.NoError(t, err)
+
+			got, err := readSamples(decoder)
+			require.ErrorIs(t, err, io.EOF)
+			assert.Len(t, got, tt.frames*frame.MaxSamples)
+			assert.Equal(t, tt.resyncs, decoder.Stats().Resyncs)
+		})
+	}
+}
+
+// TestScanMeasuresBufferedFrames checks that opening a free-format stream reads no further once the
+// longest window that can be measured is buffered.
+//
+// The stream holds three frames, then zeros to the end of that window. The source fails after it.
+func TestScanMeasuresBufferedFrames(t *testing.T) {
+	t.Parallel()
+
+	data := make([]byte, 2*frame.StreamHeadSize)
+	copy(data, frames(freeHead, 3))
+
+	decoder, err := OpenStream(t.Context(), &failingReader{Reader: bytes.NewReader(data), reads: frame.StreamHeadSize})
+	require.NoError(t, err)
+	assert.Equal(t, 417, decoder.scanner.first.Size())
+}
+
 // TestScanMeasuresLastFrames checks that a resync near the end of a free-format stream still finds a
 // frame when damage gave the stream a frame size that reaches past the end.
 //
-// The frames hold 417 bytes. Without the third header, the first frame measures 1251 bytes, which is
-// the size of the three frames after the junk. The stream thus gives 3 frames before the junk and 1
-// after it.
+// The frames hold 417 bytes. Only every third of the first 36 is there, with zeros in place of the
+// others. The stream's frames thus measure 1251 bytes, which is the size of the three frames after
+// the junk. The stream gives 12 frames before the junk and 1 after it.
 func TestScanMeasuresLastFrames(t *testing.T) {
 	t.Parallel()
 
-	damaged := frames(freeHead, 9)
-	clear(damaged[2*417 : 2*417+frame.HeaderSize])
+	damaged := slices.Repeat(slices.Concat(frames(freeHead, 1), make([]byte, 2*417)), 12)
 	data := slices.Concat(damaged, []byte("junk!"), frames(freeHead, 3))
 
 	decoder, err := OpenStream(t.Context(), bytes.NewReader(data))
@@ -71,7 +131,7 @@ func TestScanMeasuresLastFrames(t *testing.T) {
 
 	got, err := readSamples(decoder)
 	require.ErrorIs(t, err, io.EOF)
-	assert.Len(t, got, 4*frame.MaxSamples)
+	assert.Len(t, got, 13*frame.MaxSamples)
 	assert.Equal(t, int64(1), decoder.Stats().Resyncs)
 }
 
