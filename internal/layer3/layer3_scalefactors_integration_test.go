@@ -141,35 +141,28 @@ func TestReadMPEG1ScfsiAfterShortBlocks(t *testing.T) {
 func TestReadMPEG1EncodedFiles(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"mpeg1-joint.mp3", "mpeg1-mono.mp3", "protected.mp3"} {
+	for _, name := range encodedMPEG1Files {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			var (
-				side      layer3.SideInfo
-				reservoir layer3.Reservoir
-				stream    bits.Reader
-				factors   [2]layer3.Scalefactors
+				stream  bits.Reader
+				factors [2]layer3.Scalefactors
 			)
 
-			for at, data := range encodedFrames(t, name) {
-				head, _ := frame.Parse(data)
-				require.Equal(t, frame.MPEG1, head.Version)
-				require.NoError(t, side.Parse(head, data))
-
-				main, missing := reservoir.MainData(side.MainDataBegin, data[head.DataAt():])
-				require.Zero(t, missing)
+			for at, f := range parsedFrames(t, name) {
+				require.Equal(t, frame.MPEG1, f.head.Version)
 
 				start := 0
 
 				for gr := range 2 {
-					for ch := range head.Channels() {
-						info := side.Granules[gr][ch]
+					for ch := range f.head.Channels() {
+						info := f.side.Granules[gr][ch]
 
-						stream.Reset(main, start)
-						factors[ch].Read(&stream, head, &side, gr, ch)
+						stream.Reset(f.main, start)
+						factors[ch].Read(&stream, f.head, &f.side, gr, ch)
 
-						assert.Equal(t, part2Bits(info, side.SCFSI[ch], gr), stream.Pos()-start, "frame %d", at)
+						assert.Equal(t, part2Bits(info, f.side.SCFSI[ch], gr), stream.Pos()-start, "frame %d", at)
 						assert.LessOrEqual(t, stream.Pos()-start, info.Part23Length, "frame %d", at)
 
 						start += info.Part23Length

@@ -634,7 +634,7 @@ So decoding starts afresh enough frames earlier to cover both. In Layers I and I
 | Layer I | No reservoir | 0 | 2 | 2 |
 | Layer II | No reservoir | 0 | 1 | 1 |
 
-The bound needs no side information, so the frame to start from follows from frame numbers alone. mpg123 decodes 4 frames before the target by default, which suits most streams but can fall short of the reservoir's reach. On the fixtures, starting only 3 frames back already changes samples of the joint stereo and MPEG-2 fixtures.
+The bound needs no side information, so the frame to start from follows from frame numbers alone. mpg123 decodes 4 frames before the target by default, which suits most streams but can fall short of the reservoir's reach. On the fixtures, starting only 3 frames back already changes samples of the joint stereo tone and the MPEG-2 fixture.
 
 Frames are found through an index of where the search for each one starts, as mpg123 indexes them. It holds up to 1,024 entries. When it fills, it drops every other entry and doubles its step. The walk in `mp3.Open` fills it, and so does decoding. A seek past the frames indexed walks on from the last entry. A stream that `mp3.OpenStream` opened cannot seek.
 
@@ -664,7 +664,7 @@ A frame whose CRC does not match is decoded anyway, as FFmpeg and mpg123 decode 
 
 ### Accuracy
 
-The fixtures decode against the 32-bit float output of mpg123 1.33.7 and FFmpeg n9.0.2, with neither leaving out the encoder delay. FFmpeg's Layer II output comes from its floating-point decoder, mp2float, since its default MP2 decoder computes in fixed point. FFmpeg skips the first frame of the joint stereo Layer II fixture as junk, so it is measured from the 480th sample after it, where FFmpeg's fresh synthesis holds only its own frames:
+The fixtures in this table encode 0.5 s of a 440 Hz tone with clicks. They decode against the 32-bit float output of mpg123 and FFmpeg, in the versions that [versions.txt](../testdata/versions.txt) names, with neither leaving out the encoder delay. FFmpeg's Layer II output comes from its floating-point decoder, mp2float, since its default MP2 decoder computes in fixed point. FFmpeg skips the first frame of the joint stereo Layer II fixture as junk, so it is measured from the 480th sample after it, where FFmpeg's fresh synthesis holds only its own frames:
 
 | Fixture | RMS difference from mpg123 | Largest difference from mpg123 | RMS difference from FFmpeg | Largest difference from FFmpeg |
 | --- | --- | --- | --- | --- |
@@ -682,28 +682,30 @@ The ISO conformance streams are measured against their 24-bit references, as [Co
 
 ## Performance
 
-Measured with `go test -bench` on an AMD Ryzen 9 7950X. The joint stereo fixture is 0.5 s of a 440 Hz tone with clicks, which LAME encoded at -V 2. No stage allocates, and `TestAllocations` checks that `Read` and `Seek` allocate nothing once a stream has started.
+Measured with `go test -bench` on an AMD Ryzen 9 7950X. The tone and the noise are fixtures of 0.5 s, which LAME encoded in joint stereo at -V 2. The tone is a 440 Hz sine with clicks, and the noise is pink noise. Over half of the tone's granules hold no values. The processor learns the few values of the others, which hides the cost of a branch on them. It cannot learn those of the noise.
+
+No stage allocates, and `TestAllocations` checks that `Read` and `Seek` allocate nothing once a stream has started.
 
 | Stage | Input | Time |
 | --- | --- | --- |
 | big_values pairs | Random bits | 6 to 8 ns a pair |
-| Main data from the bit reservoir | The joint stereo fixture | About 15 ns a frame |
-| Scalefactors and spectral values | The joint stereo fixture | About 380 ns a granule of one channel |
-| Requantization | The joint stereo fixture | About 90 ns a granule of one channel |
-| Stereo | The joint stereo fixture | About 230 ns a granule of both channels |
+| Main data from the bit reservoir | The tone and the noise | About 10 and 11 ns a frame |
+| Scalefactors and spectral values | The tone and the noise | About 380 and 1110 ns a granule of one channel |
+| Requantization | The tone and the noise | About 90 and 230 ns a granule of one channel |
+| Stereo | The tone and the noise | About 245 ns a granule of both channels |
 | Reordering | A granule of short blocks | About 310 ns |
 | Hybrid filterbank, with the fast IMDCT | Random lines | About 1.8 µs a granule of long blocks, and 1.7 µs of short blocks |
 | Polyphase synthesis, with the fast DCT | Random subband samples | About 3.3 µs a granule of one channel |
-| A frame through every stage | The joint stereo fixture | About 24 µs a frame |
-| Opening and decoding a whole stream | The joint stereo fixture | About 920 times faster than real time |
+| A frame through every stage | The tone and the noise | About 24 and 28 µs a frame |
+| Opening and decoding a whole stream | The tone and the noise | About 960 and 830 times faster than real time |
 | A search for the first frame | 64 KiB of random bytes before it | About 3 µs |
-| A seek, then reading the frame there | The joint stereo fixture, indexed | About 265 µs, mostly the 9 frames decoded before the sample |
+| A seek, then reading the frame there | The tone and the noise, indexed | About 265 and 300 µs, mostly the 9 frames decoded before the sample |
 | A Layer I frame through every stage | Random stereo frames with samples in every subband | About 7.5 µs a frame of 384 samples |
 | A Layer II frame through every stage | Random stereo frames at 192 kbit/s | About 26 µs a frame of 1152 samples |
 
 ### Measured Changes
 
-Each change was measured on its own, on the joint stereo fixture unless its row names another input. A change that keeps the order of every sum keeps the output bit for bit, and the others were recorded with new hashes.
+Each change was measured on its own, on the tone unless its row names another input. A change that keeps the order of every sum keeps the output bit for bit, and the others were recorded with new hashes.
 
 | Change | Measured effect | Kept |
 | --- | --- | --- |
@@ -714,12 +716,12 @@ Each change was measured on its own, on the joint stereo fixture unless its row 
 | The DCTs of the IMDCT folded in pairs | Long blocks from 3.1 µs to 2.9 µs, short blocks slower | Yes, for the kernels below |
 | The IMDCTs generated as straight-line code | Long blocks from 2.9 µs to 1.8 µs, short blocks from 3.0 µs to 1.7 µs | Yes |
 | The linbits and signs of a pair read at once, with no branch on a sign | A pair from random bits takes 6 to 8 ns instead of 11 to 16 ns, the same bits | Yes |
-| The table of powers with both signs | Requantizing random values from 330 ns to 180 ns a granule, the same bits | Yes |
+| The table of powers with both signs | Requantizing the noise from 500 ns to 230 ns a granule, the same bits | Yes |
 | Searching for a frame only at bytes of 0xff | 64 KiB of random bytes from 430 µs to 2.8 µs, but as many 0xff bytes from 405 µs to 498 µs | Yes |
 | Measuring a free-format frame only at bytes of 0xff | A frame of 1306 random bytes from 9.8 µs to 0.14 µs | Yes |
 | Synthesis windowing with each sample's sum in a register | Synthesis from 3.3 µs to 4.3 µs, since each addition waits on the one before | No |
-| Skipping the IMDCT of subbands whose lines are all 0 | Not built. Its gain depends on how many subbands are silent. The fixtures, a tone with clicks, leave about 21 of 32 silent, far more than music, so they cannot measure it fairly | No |
+| Skipping the IMDCT of subbands whose lines are all 0 | Not built. Its gain depends on how many subbands are silent. The tone leaves about 21 of 32 silent and the noise about 8, so neither shows what music would gain | No |
 
-The fixtures hide most of what the two changes to the signs save, since the processor learns the few signs of a tone. Three music recordings that LAME encoded at 128 kbit/s, at 320 kbit/s and at -V 2 decode in 18 to 31% less time with both.
+With both changes to the signs, the noise decodes in 26% less time and the tone in under 3% less. Three music recordings that LAME encoded at 128 kbit/s, at 320 kbit/s and at -V 2 decode in 18 to 31% less.
 
 The synthesis window now takes about 37% of decoding. It runs 32 independent sums near one multiply-add a cycle, the most scalar Go gives.

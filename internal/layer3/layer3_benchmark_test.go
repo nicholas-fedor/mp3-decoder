@@ -1,317 +1,215 @@
 // Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
 // SPDX-License-Identifier: Apache-2.0
 
-package layer3
+package layer3_test
 
 import (
-	"math/rand/v2"
-	"os"
-	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicholas-fedor/mp3-decoder/frame"
 	"github.com/nicholas-fedor/mp3-decoder/internal/bits"
+	"github.com/nicholas-fedor/mp3-decoder/internal/layer3"
 )
 
-// BenchmarkMainData measures handing out the main data of each frame of a joint stereo file that
-// LAME encoded at -V 2.
-func BenchmarkMainData(b *testing.B) {
-	data, err := os.ReadFile("../../testdata/mpeg1-joint.mp3")
-	require.NoError(b, err)
-
-	var (
-		begins []int
-		owns   [][]byte
-		side   SideInfo
-	)
-
-	for at := 0; at < len(data); {
-		head, ok := frame.Parse(data[at:])
-		require.True(b, ok)
-
-		end := at + head.Size()
-		require.NoError(b, side.Parse(head, data[at:end]))
-
-		begins = append(begins, side.MainDataBegin)
-		owns = append(owns, data[at+head.DataAt():end])
-		at = end
-	}
-
-	var reservoir Reservoir
-
-	for b.Loop() {
-		reservoir.Reset()
-
-		for i, own := range owns {
-			reservoir.MainData(begins[i], own)
-		}
-	}
-
-	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*len(owns)), "ns/frame")
+// benchmarkGranule is one channel's granule of a file, decoded up to its quantized values.
+type benchmarkGranule struct {
+	spectrum layer3.Spectrum
+	factors  layer3.Scalefactors
+	info     layer3.GranuleInfo
+	head     frame.Header
 }
 
-// BenchmarkSpectrum measures reading the scalefactors and decoding the spectral values of each
-// channel's granule of a joint stereo file that LAME encoded at -V 2.
-func BenchmarkSpectrum(b *testing.B) {
-	data, err := os.ReadFile("../../testdata/mpeg1-joint.mp3")
-	require.NoError(b, err)
-
-	type framed struct {
-		main []byte
-		side SideInfo
-		head frame.Header
-	}
-
-	var (
-		frames    []framed
-		reservoir Reservoir
-	)
-
-	for at := 0; at < len(data); {
-		head, ok := frame.Parse(data[at:])
-		require.True(b, ok)
-
-		end := at + head.Size()
-
-		var side SideInfo
-
-		require.NoError(b, side.Parse(head, data[at:end]))
-
-		main, _ := reservoir.MainData(side.MainDataBegin, data[at+head.DataAt():end])
-		frames = append(frames, framed{main: slices.Clone(main), side: side, head: head})
-		at = end
-	}
-
-	var (
-		stream   bits.Reader
-		factors  [2]Scalefactors
-		spectrum Spectrum
-	)
-
-	granules := 0
-
-	for b.Loop() {
-		for at := range frames {
-			f := &frames[at]
-			start := 0
-
-			for gr := range 2 {
-				for ch := range f.head.Channels() {
-					info := &f.side.Granules[gr][ch]
-
-					stream.Reset(f.main, start)
-					factors[ch].Read(&stream, f.head, &f.side, gr, ch)
-					spectrum.Read(&stream, f.head, info, start+info.Part23Length)
-
-					start += info.Part23Length
-					granules++
-				}
-			}
-		}
-	}
-
-	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(granules), "ns/granule")
-}
-
-// BenchmarkRequantize measures requantizing each channel's granule of a joint stereo file that
-// LAME encoded at -V 2, and granules of random values.
+// benchmarkFiles holds the files the benchmarks decode, both in joint stereo from LAME at -V 2.
 //
-// The file holds a tone, whose few signs the processor learns. The random granules hold too many to
-// learn, as music does.
-func BenchmarkRequantize(b *testing.B) {
-	data, err := os.ReadFile("../../testdata/mpeg1-joint.mp3")
-	require.NoError(b, err)
+// The tone repeats a few values, and the noise holds random ones.
+var benchmarkFiles = []struct {
+	name string
+	file string
+}{
+	{"tone", "mpeg1-joint.mp3"},
+	{"noise", "mpeg1-noise.mp3"},
+}
 
-	type granule struct {
-		spectrum Spectrum
-		factors  Scalefactors
-		info     GranuleInfo
-	}
+// BenchmarkMainData measures handing out the main data of each frame.
+func BenchmarkMainData(b *testing.B) {
+	for _, tt := range benchmarkFiles {
+		b.Run(tt.name, func(b *testing.B) {
+			frames := parsedFrames(b, tt.file)
 
-	var (
-		granules  []granule
-		reservoir Reservoir
-		stream    bits.Reader
-		factors   [2]Scalefactors
-	)
-
-	for at := 0; at < len(data); {
-		head, ok := frame.Parse(data[at:])
-		require.True(b, ok)
-
-		end := at + head.Size()
-
-		var side SideInfo
-
-		require.NoError(b, side.Parse(head, data[at:end]))
-
-		main, _ := reservoir.MainData(side.MainDataBegin, data[at+head.DataAt():end])
-		start := 0
-
-		for gr := range 2 {
-			for ch := range head.Channels() {
-				var g granule
-
-				g.info = side.Granules[gr][ch]
-
-				stream.Reset(main, start)
-				factors[ch].Read(&stream, head, &side, gr, ch)
-				g.spectrum.Read(&stream, head, &g.info, start+g.info.Part23Length)
-				g.factors = factors[ch]
-				granules = append(granules, g)
-
-				start += g.info.Part23Length
-			}
-		}
-
-		at = end
-	}
-
-	random := make([]granule, 128)
-	rng := rand.New(rand.NewPCG(13, 14))
-
-	for at := range random {
-		spectrum, factors := randomGranule(rng, 44100, false, false)
-		random[at] = granule{spectrum: *spectrum, factors: *factors}
-	}
-
-	for _, input := range []struct {
-		name     string
-		granules []granule
-	}{
-		{"tone", granules},
-		{"random values", random},
-	} {
-		b.Run(input.name, func(b *testing.B) {
-			var lines [granuleLines]float64
+			var reservoir layer3.Reservoir
 
 			for b.Loop() {
-				for at := range input.granules {
-					g := &input.granules[at]
-					g.spectrum.Requantize(&lines, &g.info, &g.factors)
+				reservoir.Reset()
+
+				for at := range frames {
+					f := &frames[at]
+					reservoir.MainData(f.side.MainDataBegin, f.own)
 				}
 			}
 
-			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*len(input.granules)), "ns/granule")
+			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*len(frames)), "ns/frame")
 		})
 	}
 }
 
-// BenchmarkStereo measures restoring the left and right lines of each granule of a joint stereo
-// file that LAME encoded at -V 2, most of whose granules use mid/side stereo.
-func BenchmarkStereo(b *testing.B) {
-	data, err := os.ReadFile("../../testdata/mpeg1-joint.mp3")
-	require.NoError(b, err)
+// BenchmarkSpectrum measures reading the scalefactors and decoding the spectral values of each
+// channel's granule.
+func BenchmarkSpectrum(b *testing.B) {
+	for _, tt := range benchmarkFiles {
+		b.Run(tt.name, func(b *testing.B) {
+			frames := parsedFrames(b, tt.file)
 
-	type granule struct {
-		lines   [2][granuleLines]float64
-		factors Scalefactors
-		info    GranuleInfo
-		head    frame.Header
-	}
+			var (
+				stream   bits.Reader
+				factors  [2]layer3.Scalefactors
+				spectrum layer3.Spectrum
+			)
 
-	var (
-		granules  []granule
-		reservoir Reservoir
-		stream    bits.Reader
-		factors   [2]Scalefactors
-		spectrum  Spectrum
-	)
+			granules := 0
 
-	for at := 0; at < len(data); {
-		head, ok := frame.Parse(data[at:])
-		require.True(b, ok)
+			for b.Loop() {
+				for at := range frames {
+					f := &frames[at]
+					start := 0
 
-		end := at + head.Size()
+					for gr := range 2 {
+						for ch := range f.head.Channels() {
+							info := &f.side.Granules[gr][ch]
 
-		var side SideInfo
+							stream.Reset(f.main, start)
+							factors[ch].Read(&stream, f.head, &f.side, gr, ch)
+							spectrum.Read(&stream, f.head, info, start+info.Part23Length)
 
-		require.NoError(b, side.Parse(head, data[at:end]))
-
-		main, _ := reservoir.MainData(side.MainDataBegin, data[at+head.DataAt():end])
-		start := 0
-
-		for gr := range 2 {
-			g := granule{head: head, info: side.Granules[gr][1]}
-
-			for ch := range 2 {
-				info := &side.Granules[gr][ch]
-
-				stream.Reset(main, start)
-				factors[ch].Read(&stream, head, &side, gr, ch)
-				spectrum.Read(&stream, head, info, start+info.Part23Length)
-				spectrum.Requantize(&g.lines[ch], info, &factors[ch])
-
-				start += info.Part23Length
+							start += info.Part23Length
+							granules++
+						}
+					}
+				}
 			}
 
-			g.factors = factors[1]
-			granules = append(granules, g)
-		}
-
-		at = end
+			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(granules), "ns/granule")
+		})
 	}
+}
 
-	for b.Loop() {
-		for at := range granules {
-			g := &granules[at]
-			Stereo(g.head, &g.lines[0], &g.lines[1], &g.info, &g.factors)
-		}
+// BenchmarkRequantize measures requantizing each channel's granule.
+func BenchmarkRequantize(b *testing.B) {
+	for _, tt := range benchmarkFiles {
+		b.Run(tt.name, func(b *testing.B) {
+			granules := benchmarkGranules(b, tt.file)
+
+			var lines [576]float64
+
+			for b.Loop() {
+				for at := range granules {
+					g := &granules[at]
+					g.spectrum.Requantize(&lines, &g.info, &g.factors)
+				}
+			}
+
+			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*len(granules)), "ns/granule")
+		})
 	}
+}
 
-	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*len(granules)), "ns/granule")
+// BenchmarkStereo measures restoring the left and right lines of each granule, all of which use
+// mid/side stereo.
+func BenchmarkStereo(b *testing.B) {
+	for _, tt := range benchmarkFiles {
+		b.Run(tt.name, func(b *testing.B) {
+			channels := benchmarkGranules(b, tt.file)
+			lines := make([][576]float64, len(channels))
+
+			for at := range channels {
+				g := &channels[at]
+				g.spectrum.Requantize(&lines[at], &g.info, &g.factors)
+			}
+
+			for b.Loop() {
+				for left := 0; left < len(channels); left += 2 {
+					right := &channels[left+1]
+					layer3.Stereo(right.head, &lines[left], &lines[left+1], &right.info, &right.factors)
+				}
+			}
+
+			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*len(channels)/2), "ns/granule")
+		})
+	}
 }
 
 // BenchmarkReorder measures reordering one channel's granule of short blocks at 44.1 kHz.
 func BenchmarkReorder(b *testing.B) {
-	var lines [granuleLines]float64
+	var lines [576]float64
 
 	for line := range lines {
 		lines[line] = float64(line)
 	}
 
 	head := frame.Header{SampleRate: 44100}
-	info := GranuleInfo{BlockType: ShortBlocks}
+	info := layer3.GranuleInfo{BlockType: layer3.ShortBlocks}
 
 	for b.Loop() {
-		Reorder(head, &lines, &info)
+		layer3.Reorder(head, &lines, &info)
 	}
 }
 
-// BenchmarkDecode measures decoding each frame of a joint stereo file that LAME encoded at -V 2
-// through every stage, from its bytes to its PCM samples.
+// BenchmarkDecode measures decoding each frame through every stage, from its bytes to its PCM
+// samples.
 func BenchmarkDecode(b *testing.B) {
-	data, err := os.ReadFile("../../testdata/mpeg1-joint.mp3")
-	require.NoError(b, err)
+	for _, tt := range benchmarkFiles {
+		b.Run(tt.name, func(b *testing.B) {
+			frames := parsedFrames(b, tt.file)
+			pcm := make([][2]float64, frame.MaxSamples)
+
+			var (
+				decoder layer3.Decoder
+				err     error
+			)
+
+			b.ReportAllocs()
+
+			for b.Loop() {
+				for at := range frames {
+					_, _, err = decoder.Decode(pcm, frames[at].head, frames[at].data)
+				}
+			}
+
+			require.NoError(b, err)
+			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*len(frames)), "ns/frame")
+		})
+	}
+}
+
+// benchmarkGranules decodes the granules of a file in the decoder's testdata. The channels of each
+// granule follow one another.
+func benchmarkGranules(b *testing.B, file string) []benchmarkGranule {
+	b.Helper()
 
 	var (
-		frames  [][]byte
-		headers []frame.Header
+		granules []benchmarkGranule
+		stream   bits.Reader
+		factors  [2]layer3.Scalefactors
 	)
 
-	for at := 0; at < len(data); {
-		head, ok := frame.Parse(data[at:])
-		require.True(b, ok)
+	for _, f := range parsedFrames(b, file) {
+		start := 0
 
-		frames = append(frames, data[at:at+head.Size()])
-		headers = append(headers, head)
-		at += head.Size()
-	}
+		for gr := range 2 {
+			for ch := range f.head.Channels() {
+				g := benchmarkGranule{info: f.side.Granules[gr][ch], head: f.head}
 
-	var decoder Decoder
+				stream.Reset(f.main, start)
+				factors[ch].Read(&stream, f.head, &f.side, gr, ch)
+				g.spectrum.Read(&stream, f.head, &g.info, start+g.info.Part23Length)
+				g.factors = factors[ch]
 
-	pcm := make([][2]float64, frame.MaxSamples)
-
-	b.ReportAllocs()
-
-	for b.Loop() {
-		for i, data := range frames {
-			_, _, err = decoder.Decode(pcm, headers[i], data)
+				granules = append(granules, g)
+				start += g.info.Part23Length
+			}
 		}
 	}
 
-	require.NoError(b, err)
-	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*len(frames)), "ns/frame")
+	return granules
 }

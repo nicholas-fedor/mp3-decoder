@@ -107,31 +107,26 @@ func TestStereoEncodedFiles(t *testing.T) {
 	t.Parallel()
 
 	var (
-		side      layer3.SideInfo
-		reservoir layer3.Reservoir
-		stream    bits.Reader
-		factors   [2]layer3.Scalefactors
-		spectrum  layer3.Spectrum
-		lines     [2][576]float64
+		stream   bits.Reader
+		factors  [2]layer3.Scalefactors
+		spectrum layer3.Spectrum
+		lines    [2][576]float64
 	)
 
 	midSide, short := 0, 0
 
-	for at, data := range encodedFrames(t, "mpeg1-joint.mp3") {
-		head, _ := frame.Parse(data)
-		require.NoError(t, side.Parse(head, data))
-		require.Equal(t, frame.JointStereo, head.Mode)
+	for at, f := range parsedFrames(t, "mpeg1-joint.mp3") {
+		require.Equal(t, frame.JointStereo, f.head.Mode)
 
-		main, _ := reservoir.MainData(side.MainDataBegin, data[head.DataAt():])
 		start := 0
 
 		for gr := range 2 {
 			for ch := range 2 {
-				info := &side.Granules[gr][ch]
+				info := &f.side.Granules[gr][ch]
 
-				stream.Reset(main, start)
-				factors[ch].Read(&stream, head, &side, gr, ch)
-				spectrum.Read(&stream, head, info, start+info.Part23Length)
+				stream.Reset(f.main, start)
+				factors[ch].Read(&stream, f.head, &f.side, gr, ch)
+				spectrum.Read(&stream, f.head, info, start+info.Part23Length)
 				spectrum.Requantize(&lines[ch], info, &factors[ch])
 
 				start += info.Part23Length
@@ -139,9 +134,9 @@ func TestStereoEncodedFiles(t *testing.T) {
 
 			coded := lines
 
-			layer3.Stereo(head, &lines[0], &lines[1], &side.Granules[gr][1], &factors[1])
+			layer3.Stereo(f.head, &lines[0], &lines[1], &f.side.Granules[gr][1], &factors[1])
 
-			if head.Extension == 2 {
+			if f.head.Extension == 2 {
 				midSide++
 
 				for line := range 576 {
@@ -152,14 +147,14 @@ func TestStereoEncodedFiles(t *testing.T) {
 			}
 
 			for ch := range 2 {
-				info := &side.Granules[gr][ch]
+				info := &f.side.Granules[gr][ch]
 				if info.BlockType == layer3.ShortBlocks {
 					short++
 				}
 
 				before := slices.Sorted(slices.Values(lines[ch][:]))
 
-				layer3.Reorder(head, &lines[ch], info)
+				layer3.Reorder(f.head, &lines[ch], info)
 				require.Equal(t, before, slices.Sorted(slices.Values(lines[ch][:])), "frame %d granule %d", at, gr)
 			}
 		}

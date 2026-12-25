@@ -16,6 +16,18 @@ import (
 	"github.com/nicholas-fedor/mp3-decoder/internal/mp3test"
 )
 
+// parsedFrame is a frame of a file, with its side information and main data.
+type parsedFrame struct {
+	// data holds the frame's bytes.
+	data []byte
+	// own holds the bytes for main data at the end of the frame.
+	own []byte
+	// main holds the main data its granules start in, which may begin in earlier frames.
+	main []byte
+	side layer3.SideInfo
+	head frame.Header
+}
+
 // frameWith builds a frame of head holding side information after its header and any CRC.
 func frameWith(t *testing.T, head mp3test.Header, side *mp3test.SideInfo) ([]byte, frame.Header) {
 	t.Helper()
@@ -180,7 +192,7 @@ func TestParseDecisions(t *testing.T) {
 // TestParseEncodedFiles reads the side information of every frame of files LAME encoded and checks
 // that each frame's granules fit between main_data_begin and the frame's end.
 //
-// The files hold clicks whose onsets make LAME switch to short blocks, and each must use them.
+// LAME switches to short blocks at the clicks of the tone and in the noise, so each file must use them.
 func TestParseEncodedFiles(t *testing.T) {
 	t.Parallel()
 
@@ -211,28 +223,59 @@ func TestParseEncodedFiles(t *testing.T) {
 	}
 }
 
-// encodedFiles names the files LAME encoded into the decoder's testdata.
-var encodedFiles = []string{"mpeg1-joint.mp3", "mpeg1-mono.mp3", "mpeg2.mp3", "mpeg25.mp3", "protected.mp3"}
+// Files LAME encoded into the decoder's testdata at fixed and variable bitrates.
+var (
+	// encodedMPEG1Files names the MPEG-1 files.
+	encodedMPEG1Files = []string{"mpeg1-joint.mp3", "mpeg1-mono.mp3", "mpeg1-noise.mp3", "protected.mp3"}
+	// encodedFiles names the files of every version.
+	encodedFiles = slices.Concat(encodedMPEG1Files, []string{"mpeg2.mp3", "mpeg25.mp3"})
+)
 
 // encodedFrames reads the frames of a file in the decoder's testdata, which must all be of one stream.
-func encodedFrames(t *testing.T, name string) [][]byte {
-	t.Helper()
+func encodedFrames(tb testing.TB, name string) [][]byte {
+	tb.Helper()
 
 	data, err := os.ReadFile("../../testdata/" + name)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 
 	at, first, ok := frame.Find(data, nil)
-	require.True(t, ok)
+	require.True(tb, ok)
 
 	var frames [][]byte
 
 	for at < len(data) {
 		head, ok := frame.Parse(data[at:])
-		require.True(t, ok)
-		require.True(t, first.SameStream(head))
+		require.True(tb, ok)
+		require.True(tb, first.SameStream(head))
 
 		frames = append(frames, data[at:at+head.Size()])
 		at += head.Size()
+	}
+
+	return frames
+}
+
+// parsedFrames reads the frames of a file in the decoder's testdata, with the side information and
+// main data of each.
+func parsedFrames(tb testing.TB, name string) []parsedFrame {
+	tb.Helper()
+
+	encoded := encodedFrames(tb, name)
+	frames := make([]parsedFrame, len(encoded))
+
+	var reservoir layer3.Reservoir
+
+	for at, data := range encoded {
+		f := &frames[at]
+		f.data = data
+		f.head, _ = frame.Parse(data)
+		require.NoError(tb, f.side.Parse(f.head, data))
+
+		f.own = data[f.head.DataAt():]
+		main, missing := reservoir.MainData(f.side.MainDataBegin, f.own)
+		require.Zero(tb, missing)
+
+		f.main = slices.Clone(main)
 	}
 
 	return frames
