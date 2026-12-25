@@ -28,6 +28,7 @@ This document explains how the decoder is built and why, part by part. Each sect
   - [Huffman Decoding](#huffman-decoding)
     - [Code Tables](#code-tables)
     - [Lookup Tables](#lookup-tables)
+    - [One Load for Each Code](#one-load-for-each-code)
     - [Linbits and Signs](#linbits-and-signs)
     - [Where Decoding Stops](#where-decoding-stops)
   - [Scalefactor Bands](#scalefactor-bands)
@@ -244,12 +245,16 @@ Generated tables were measured against the same tables built at run time, with t
 
 | | Generated | Built at run time |
 | --- | --- | --- |
-| Decoding table 13 from 64 KiB of random bits | 582 µs | 597 µs |
+| Decoding the code words of table 13 from 64 KiB of random bits | 630 µs | 630 µs |
 | Building every table once per process | none | 419 µs and 447 KB |
+
+#### One Load for Each Code
+
+A big_values pair takes 36 bits at most with its linbits and signs, and a count1 quadruple takes 10. The bit reader loads 64 bits at a time, and at least 57 of them follow its position. One load therefore holds a whole pair or quadruple.
 
 #### Linbits and Signs
 
-The linbits and signs of a pair follow its code word and take 28 bits at most. One read of the bitstream gives them all, and one read gives the signs of a count1 quadruple. The signs of music are close to random, so the processor would often mispredict a branch on one. Each sign is therefore applied by arithmetic, as [Measured Changes](#measured-changes) records.
+The linbits and signs of a pair follow its code word. The signs of music are close to random, so the processor would often mispredict a branch on one. Each sign is therefore applied by arithmetic, as [Measured Changes](#measured-changes) records.
 
 #### Where Decoding Stops
 
@@ -688,18 +693,18 @@ No stage allocates, and `TestAllocations` checks that `Read` and `Seek` allocate
 
 | Stage | Input | Time |
 | --- | --- | --- |
-| big_values pairs | Random bits | 6 to 8 ns a pair |
+| big_values pairs | Random bits | 5 to 7 ns a pair |
 | Main data from the bit reservoir | The tone and the noise | About 10 and 11 ns a frame |
-| Scalefactors and spectral values | The tone and the noise | About 380 and 1110 ns a granule of one channel |
+| Scalefactors and spectral values | The tone and the noise | About 330 and 940 ns a granule of one channel |
 | Requantization | The tone and the noise | About 90 and 230 ns a granule of one channel |
 | Stereo | The tone and the noise | About 245 ns a granule of both channels |
 | Reordering | A granule of short blocks | About 310 ns |
 | Hybrid filterbank, with the fast IMDCT | Random lines | About 1.8 µs a granule of long blocks, and 1.7 µs of short blocks |
 | Polyphase synthesis, with the fast DCT | Random subband samples | About 3.3 µs a granule of one channel |
-| A frame through every stage | The tone and the noise | About 24 and 28 µs a frame |
-| Opening and decoding a whole stream | The tone and the noise | About 960 and 830 times faster than real time |
+| A frame through every stage | The tone and the noise | About 24 and 27 µs a frame |
+| Opening and decoding a whole stream | The tone and the noise | About 970 and 870 times faster than real time |
 | A search for the first frame | 64 KiB of random bytes before it | About 3 µs |
-| A seek, then reading the frame there | The tone and the noise, indexed | About 265 and 300 µs, mostly the 9 frames decoded before the sample |
+| A seek, then reading the frame there | The tone and the noise, indexed | About 260 and 290 µs, mostly the 9 frames decoded before the sample |
 | A Layer I frame through every stage | Random stereo frames with samples in every subband | About 7.5 µs a frame of 384 samples |
 | A Layer II frame through every stage | Random stereo frames at 192 kbit/s | About 26 µs a frame of 1152 samples |
 
@@ -716,6 +721,7 @@ Each change was measured on its own, on the tone unless its row names another in
 | The DCTs of the IMDCT folded in pairs | Long blocks from 3.1 µs to 2.9 µs, short blocks slower | Yes, for the kernels below |
 | The IMDCTs generated as straight-line code | Long blocks from 2.9 µs to 1.8 µs, short blocks from 3.0 µs to 1.7 µs | Yes |
 | The linbits and signs of a pair read at once, with no branch on a sign | A pair from random bits takes 6 to 8 ns instead of 11 to 16 ns, the same bits | Yes |
+| A pair or a quadruple decoded from one load of the bitstream | Scalefactors and spectral values of the noise from 1110 ns to 940 ns a granule, the same bits | Yes |
 | The table of powers with both signs | Requantizing the noise from 500 ns to 230 ns a granule, the same bits | Yes |
 | Searching for a frame only at bytes of 0xff | 64 KiB of random bytes from 430 µs to 2.8 µs, but as many 0xff bytes from 405 µs to 498 µs | Yes |
 | Measuring a free-format frame only at bytes of 0xff | A frame of 1306 random bytes from 9.8 µs to 0.14 µs | Yes |

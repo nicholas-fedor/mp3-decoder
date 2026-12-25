@@ -56,19 +56,19 @@ func TestComplete(t *testing.T) {
 	// so reading the wrong one shows.
 	tests := []struct {
 		name      string
-		tail      uint32
+		tail      bits.Window
 		magnitude int
 		linbits   uint8
 		value     int
 		taken     int
 	}{
-		{"zero", 0b1 << 31, 0, 4, 0, 0},
-		{"positive", 0b01 << 30, 14, 4, 14, 1},
-		{"negative", 0b1 << 31, 14, 4, -14, 1},
-		{"15 without linbits", 0b1 << 31, 15, 0, -15, 1},
-		{"15 with linbits of 0", 0b0000_01 << 26, 15, 4, 15, 5},
-		{"15 with linbits", 0b1011_1 << 27, 15, 4, -26, 5},
-		{"the largest value", 0b1_1111_1111_1111_01 << 17, 15, 13, 8206, 14},
+		{"zero", 0b1 << 63, 0, 4, 0, 0},
+		{"positive", 0b01 << 62, 14, 4, 14, 1},
+		{"negative", 0b1 << 63, 14, 4, -14, 1},
+		{"15 without linbits", 0b1 << 63, 15, 0, -15, 1},
+		{"15 with linbits of 0", 0b0000_01 << 58, 15, 4, 15, 5},
+		{"15 with linbits", 0b1011_1 << 59, 15, 4, -26, 5},
+		{"the largest value", 0b1_1111_1111_1111_01 << 49, 15, 13, 8206, 14},
 	}
 
 	for _, tt := range tests {

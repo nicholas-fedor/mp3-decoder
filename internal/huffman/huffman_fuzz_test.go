@@ -17,8 +17,8 @@ import (
 const (
 	// maxPairBits is the most bits one pair takes.
 	//
-	// That is the longest code word, then 13 linbits and a sign for each value.
-	maxPairBits = maxLen + 2*(13+1)
+	// That is the pair 15, 15 of table 23, an 8-bit code word with 13 linbits and a sign for each value.
+	maxPairBits = 8 + 2*(13+1)
 	// maxQuadBits is the most bits one quadruple takes.
 	//
 	// That is the longest code word of table A, then four signs.

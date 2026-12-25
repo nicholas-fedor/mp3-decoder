@@ -161,7 +161,7 @@ func FuzzReservoir(f *testing.F) {
 // checks that each spectral value is finite and shares its quantized value's sign and whether it is
 // 0.
 //
-// A pair runs at most 47 bits past the end, a 19-bit code word with 13 linbits and a sign for each
+// A pair runs at most 36 bits past the end, an 8-bit code word with 13 linbits and a sign for each
 // value. The seed corpus holds ones under long, short and mixed blocks, and no bits.
 func FuzzSpectrum(f *testing.F) {
 	f.Add([]byte{0xff, 0xff, 0xff, 0xff}, []byte{0, 100, 1, 13, 24, 3, 2, 0, 0, 0, 0}, uint16(32))
@@ -207,7 +207,7 @@ func FuzzSpectrum(f *testing.F) {
 			assert.GreaterOrEqual(t, stream.Pos(), int(end))
 		}
 
-		assert.Less(t, stream.Pos(), int(end)+47)
+		assert.Less(t, stream.Pos(), int(end)+36)
 
 		var (
 			factors Scalefactors

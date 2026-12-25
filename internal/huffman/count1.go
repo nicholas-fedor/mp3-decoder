@@ -36,13 +36,12 @@ func Count1(stream *bits.Reader, table int, dst []int, end int) int {
 	decoded := 0
 
 	for decoded+quadruple <= len(dst) && stream.Pos() < end {
-		values := quad(stream, table)
-
-		signs := stream.Peek(bits.MaxRead)
-		taken := 0
+		// A quadruple takes 10 bits at most, so one window holds it whole.
+		window := stream.Window()
+		values, taken := quad(window, table)
 
 		for i := range quadruple {
-			value, more := complete(signs<<taken, values>>(quadruple-1-i)&1, 0)
+			value, more := complete(window.After(taken), values>>(quadruple-1-i)&1, 0)
 
 			dst[decoded+i] = value
 
@@ -66,17 +65,20 @@ func Count1(stream *bits.Reader, table int, dst []int, end int) int {
 // quad reads one count1 code word.
 //
 // Parameters:
-//   - stream: the bitstream, at the code word.
+//   - window: the bits from the code word on.
 //   - table: the table number, 0 for table A or 1 for table B.
 //
 // Returns:
-//   - int: the quadruple, v<<3 | w<<2 | x<<1 | y.
-func quad(stream *bits.Reader, table int) int {
+//   - values: the quadruple, v<<3 | w<<2 | x<<1 | y.
+//   - taken: the number of bits the code word takes.
+//
+//nolint:nonamedreturns // Same-type returns need names.
+func quad(window bits.Window, table int) (values, taken int) {
 	if table == count1TableA {
-		_, values := readCode(&lookupEntries, count1ALookup, stream)
+		_, values, taken = readCode(&lookupEntries, count1ALookup, window)
 
-		return values
+		return values, taken
 	}
 
-	return int(^stream.Read(count1BBits) & count1BMask)
+	return ^window.First(count1BBits) & count1BMask, count1BBits
 }
