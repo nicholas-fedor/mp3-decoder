@@ -254,14 +254,6 @@ func FuzzStereo(f *testing.F) {
 	f.Add(slices.Repeat([]byte{0x40, 0x20}, granuleLines), []byte{4, 0, 7, 14, 9, 19, 24, 4})
 	f.Add(slices.Repeat([]byte{0x81, 0x33}, 20), []byte{8, 4, 1, 3, 8, 13, 18, 23})
 
-	kinds := []GranuleInfo{
-		{},
-		{BlockType: StartBlock},
-		{BlockType: StopBlock},
-		{BlockType: ShortBlocks},
-		{BlockType: ShortBlocks, MixedBlock: true},
-	}
-
 	f.Fuzz(func(t *testing.T, data, fields []byte) {
 		if len(fields) < 4 {
 			return
@@ -269,7 +261,7 @@ func FuzzStereo(f *testing.F) {
 
 		rate := int(fields[0]) % len(publishedWidths)
 		widths := publishedWidths[rate]
-		info := kinds[int(fields[1])%len(kinds)]
+		info := blockKinds[int(fields[1])%len(blockKinds)]
 		info.ScalefacCompress = int(fields[2] >> 2 & 1)
 		head := frame.Header{
 			SampleRate: widths.rate, Version: frame.MPEG1, Layer: frame.Layer3,

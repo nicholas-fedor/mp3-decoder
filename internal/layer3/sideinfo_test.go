@@ -9,6 +9,17 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+// blockKinds holds a granule of each block type and one of mixed blocks. The first is a normal long block.
+//
+// FuzzStereo picks a kind by its index, so a change to the list changes what its seed inputs test.
+var blockKinds = []GranuleInfo{
+	{},
+	{BlockType: StartBlock},
+	{BlockType: StopBlock},
+	{BlockType: ShortBlocks},
+	{BlockType: ShortBlocks, MixedBlock: true},
+}
+
 // granuleBits returns the width of one granule's side information for one channel.
 //
 // Either branch of window switching takes 22 bits.

@@ -21,16 +21,8 @@ import (
 func TestReorder(t *testing.T) {
 	t.Parallel()
 
-	kinds := []GranuleInfo{
-		{},
-		{BlockType: StartBlock},
-		{BlockType: StopBlock},
-		{BlockType: ShortBlocks},
-		{BlockType: ShortBlocks, MixedBlock: true},
-	}
-
 	for _, widths := range publishedWidths {
-		for _, kind := range kinds {
+		for _, kind := range blockKinds {
 			name := fmt.Sprintf("%d Hz %+v", widths.rate, kind)
 			places := linePlaces(&kind, widths.long, widths.short)
 

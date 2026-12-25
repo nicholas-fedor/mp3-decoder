@@ -86,14 +86,6 @@ func TestStereoTables(t *testing.T) {
 func TestStereo(t *testing.T) {
 	t.Parallel()
 
-	kinds := []GranuleInfo{
-		{},
-		{BlockType: StartBlock},
-		{BlockType: StopBlock},
-		{BlockType: ShortBlocks},
-		{BlockType: ShortBlocks, MixedBlock: true},
-	}
-
 	rng := rand.New(rand.NewPCG(13, 14))
 
 	for at, widths := range publishedWidths {
@@ -102,7 +94,7 @@ func TestStereo(t *testing.T) {
 			version = frame.MPEG2
 		}
 
-		for _, kind := range kinds {
+		for _, kind := range blockKinds {
 			for extension := range uint8(4) {
 				for trial := range 20 {
 					head := frame.Header{
