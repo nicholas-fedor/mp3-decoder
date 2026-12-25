@@ -37,16 +37,15 @@ func BigValues(stream *bits.Reader, table int, dst []int, end int) int {
 	decoded := 0
 
 	for ; decoded+1 < len(dst) && stream.Pos() < end; decoded += 2 {
-		x, y := readCode(&lookupEntries, ref, stream)
-
-		// The linbits and signs of a pair take 28 bits at most, so one peek holds them all.
-		tail := stream.Peek(bits.MaxRead)
-		first, taken := complete(tail, x, ref.linbits)
-		second, more := complete(tail<<taken, y, ref.linbits)
+		// A pair takes 36 bits at most, so one window holds it whole.
+		window := stream.Window()
+		x, y, codeLen := readCode(&lookupEntries, ref, window)
+		first, xLen := complete(window.After(codeLen), x, ref.linbits)
+		second, yLen := complete(window.After(codeLen+xLen), y, ref.linbits)
 
 		dst[decoded], dst[decoded+1] = first, second
 
-		stream.Skip(taken + more)
+		stream.Skip(codeLen + xLen + yLen)
 	}
 
 	return decoded
@@ -57,7 +56,7 @@ func BigValues(stream *bits.Reader, table int, dst []int, end int) int {
 // A magnitude of 15 has linbits when its table does. A magnitude of 0 has no sign.
 //
 // Parameters:
-//   - tail: the bits from the magnitude's linbits or sign on, the first in the highest place.
+//   - tail: the bits from the magnitude's linbits or sign on.
 //   - magnitude: the magnitude the code word gives.
 //   - linbits: the number of linbits the table has, 0 for a count1 table.
 //
@@ -66,15 +65,15 @@ func BigValues(stream *bits.Reader, table int, dst []int, end int) int {
 //   - taken: the number of bits its linbits and sign take.
 //
 //nolint:nonamedreturns // Same-type returns need names.
-func complete(tail uint32, magnitude int, linbits uint8) (value, taken int) {
+func complete(tail bits.Window, magnitude int, linbits uint8) (value, taken int) {
 	if magnitude == escape && linbits > 0 {
-		magnitude += int(tail >> (bits.MaxRead - linbits))
-
 		taken = int(linbits)
+
+		magnitude += tail.First(taken)
 	}
 
 	// A branch on the sign would often be mispredicted, since the signs of music are close to random.
-	sign := int(tail << taken >> (bits.MaxRead - 1))
+	sign := tail.After(taken).First(1)
 
 	return (magnitude ^ -sign) + sign, taken + min(magnitude, 1)
 }

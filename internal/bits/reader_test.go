@@ -51,7 +51,6 @@ func TestReaderMatchesModel(t *testing.T) {
 		for n := 0; n <= MaxRead; n++ {
 			r.Reset(data, pos)
 
-			require.Equal(t, model(data, pos, n), r.Peek(n), "peek %d at %d", n, pos)
 			require.Equal(t, model(data, pos, n), r.Read(n), "read %d at %d", n, pos)
 			require.Equal(t, pos+n, r.Pos())
 		}
@@ -82,7 +81,7 @@ func TestReaderOutside(t *testing.T) {
 	var r Reader
 
 	r.Reset([]byte{0xff}, -16)
-	assert.Zero(t, r.Peek(MaxRead))
+	assert.Zero(t, r.Window())
 
 	r.Reset(nil, 0)
 	assert.Zero(t, r.Read(MaxRead))

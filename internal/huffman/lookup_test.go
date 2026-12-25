@@ -14,6 +14,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	mathbits "math/bits"
+
+	"github.com/nicholas-fedor/mp3-decoder/internal/bits"
 	"github.com/nicholas-fedor/mp3-decoder/internal/generated"
 	"github.com/nicholas-fedor/mp3-decoder/internal/huffman/codebook"
 )
@@ -146,4 +149,42 @@ func TestEntriesLayout(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestCodesFitWindow checks the most bits a pair and a quadruple take, and that a window holds them.
+func TestCodesFitWindow(t *testing.T) {
+	t.Parallel()
+
+	pair, quad := 0, 0
+
+	for number := range codebook.BigValueTables {
+		table, ok := codebook.BigValue(number)
+		if !ok {
+			continue
+		}
+
+		for _, word := range bigValueWords(table) {
+			length := word.code.Len + min(word.x, 1) + min(word.y, 1)
+
+			for _, value := range []int{word.x, word.y} {
+				if value == escape {
+					length += table.Linbits()
+				}
+			}
+
+			pair = max(pair, length)
+		}
+	}
+
+	for number := range codebook.Count1Tables {
+		table, _ := codebook.Count1(number)
+
+		for _, word := range count1Words(table) {
+			quad = max(quad, word.code.Len+mathbits.OnesCount(uint(word.y)))
+		}
+	}
+
+	assert.Equal(t, maxPairBits, pair)
+	assert.Equal(t, maxQuadBits, quad)
+	assert.LessOrEqual(t, max(pair, quad), bits.MinWindow)
 }

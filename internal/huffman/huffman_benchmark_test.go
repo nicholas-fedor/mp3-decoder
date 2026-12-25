@@ -98,11 +98,19 @@ func BenchmarkLookups(b *testing.B) {
 			for b.Loop() {
 				r.Reset(data, 0)
 
-				for r.Pos() < len(data)*8-maxLen {
-					readCode(variant.entries, ref, &r)
-				}
+				readCodes(variant.entries, ref, &r, len(data)*8-maxLen)
 			}
 		})
+	}
+}
+
+// readCodes reads code words until the reader reaches a position.
+//
+// In the body of a b.Loop loop, Go would keep each result in memory, which slows every code word.
+func readCodes(entries *[lookupSize]uint16, ref lookupRef, stream *bits.Reader, end int) {
+	for stream.Pos() < end {
+		_, _, taken := readCode(entries, ref, stream.Window())
+		stream.Skip(taken)
 	}
 }
 

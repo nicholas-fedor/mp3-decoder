@@ -89,26 +89,25 @@ const (
 // Parameters:
 //   - entries: the lookup entries.
 //   - ref: where the table's entries are.
-//   - stream: the bitstream, at the code word.
+//   - window: the bits from the code word on.
 //
 // Returns:
 //   - x: the first value, or 0 for a count1 code word.
 //   - y: the second value, or the quadruple of a count1 code word.
+//   - taken: the number of bits the code word takes.
 //
 //nolint:nonamedreturns // Same-type returns need names.
-func readCode(entries *[lookupSize]uint16, ref lookupRef, stream *bits.Reader) (x, y int) {
-	entry := entries[(int(ref.offset)+int(stream.Peek(int(ref.root))))&lookupMask]
+func readCode(entries *[lookupSize]uint16, ref lookupRef, window bits.Window) (x, y, taken int) {
+	entry := entries[(int(ref.offset)+window.First(int(ref.root)))&lookupMask]
 	if entry&pointer != 0 {
-		stream.Skip(int(ref.root))
+		taken = int(ref.root)
 
 		width := int(entry >> subShift & subMask)
 
-		entry = entries[(int(ref.offset)+int(entry&offsetMask)+int(stream.Peek(width)))&lookupMask]
+		entry = entries[(int(ref.offset)+int(entry&offsetMask)+window.After(taken).First(width))&lookupMask]
 	}
 
-	stream.Skip(int(entry >> lenShift & lenMask))
-
-	return int(entry >> xShift & valueMask), int(entry & valueMask)
+	return int(entry >> xShift & valueMask), int(entry & valueMask), taken + int(entry>>lenShift&lenMask)
 }
 
 // buildLookups builds the decode tables of every Huffman table from its code words.

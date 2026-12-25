@@ -61,9 +61,13 @@ func TestCount1AtEnd(t *testing.T) {
 func TestQuadTableB(t *testing.T) {
 	t.Parallel()
 
-	var r bits.Reader
+	// tests holds a code word and its quadruple.
+	tests := []struct{ code, values int }{{0b0000, 0b1111}, {0b1111, 0b0000}, {0b0100, 0b1011}}
 
-	r.Reset([]byte{0x0f}, 0)
-	assert.Equal(t, 0b1111, quad(&r, 1))
-	assert.Equal(t, 0b0000, quad(&r, 1))
+	for _, tt := range tests {
+		values, taken := quad(bits.Window(tt.code)<<60, 1)
+
+		assert.Equal(t, tt.values, values, "code word %04b", tt.code)
+		assert.Equal(t, 4, taken, "code word %04b", tt.code)
+	}
 }

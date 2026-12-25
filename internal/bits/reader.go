@@ -15,30 +15,15 @@ type Reader struct {
 	pos int
 }
 
-// Window sizes.
+// Reader sizes.
 const (
-	// MaxRead is the most bits one Peek or Read returns.
+	// MaxRead is the most bits one Read returns.
 	MaxRead = 32
-	// windowBytes is the number of bytes each read loads.
-	windowBytes = 8
-	// windowBits is the number of bits each read loads.
-	windowBits = 64
 	// byteShift turns a bit position into a byte offset.
 	byteShift = 3
 	// bitMask keeps the bit offset within a byte.
 	bitMask = 7
 )
-
-// Peek returns the next bits without moving past them.
-//
-// Parameters:
-//   - n: the number of bits, from 0 to [MaxRead].
-//
-// Returns:
-//   - uint32: the bits, the first in the highest place.
-func (r *Reader) Peek(n int) uint32 {
-	return uint32(r.window() >> (windowBits - n)) //nolint:gosec // At most 32 bits remain after the shift.
-}
 
 // Pos returns the position of the next bit.
 //
@@ -56,11 +41,11 @@ func (r *Reader) Pos() int {
 // Returns:
 //   - uint32: the bits, the first in the highest place.
 func (r *Reader) Read(n int) uint32 {
-	value := r.Peek(n)
+	value := r.Window().First(n)
 
 	r.pos += n
 
-	return value
+	return uint32(value) //nolint:gosec // At most 32 bits.
 }
 
 // Reset starts reading data at a bit position.
@@ -81,14 +66,14 @@ func (r *Reader) Skip(n int) {
 	r.pos += n
 }
 
-// window returns the 64 bits from the next one on, with zeros past the end of the bytes.
+// Window returns the next bits without moving past them, with zeros past the end of the bytes.
 //
 // Returns:
-//   - uint64: the bits, the next one in the highest place.
-func (r *Reader) window() uint64 {
+//   - Window: at least the next [MinWindow] bits.
+func (r *Reader) Window() Window {
 	at := r.pos >> byteShift
 	if at >= 0 && at+windowBytes <= len(r.data) {
-		return binary.BigEndian.Uint64(r.data[at:]) << (r.pos & bitMask)
+		return Window(binary.BigEndian.Uint64(r.data[at:]) << (r.pos & bitMask))
 	}
 
 	var tail [windowBytes]byte
@@ -97,5 +82,5 @@ func (r *Reader) window() uint64 {
 		copy(tail[:], r.data[at:])
 	}
 
-	return binary.BigEndian.Uint64(tail[:]) << (r.pos & bitMask)
+	return Window(binary.BigEndian.Uint64(tail[:]) << (r.pos & bitMask))
 }
