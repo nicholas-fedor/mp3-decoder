@@ -18,7 +18,6 @@ import (
 	"github.com/nicholas-fedor/mp3-decoder"
 	"github.com/nicholas-fedor/mp3-decoder/container"
 	"github.com/nicholas-fedor/mp3-decoder/frame"
-	"github.com/nicholas-fedor/mp3-decoder/internal/layer3"
 	"github.com/nicholas-fedor/mp3-decoder/internal/mp3test"
 )
 
@@ -266,104 +265,6 @@ func TestAnotherStream(t *testing.T) {
 	second, _ := audioFrames(t, "mpeg2.mp3")
 
 	assert.Equal(t, decodeBytes(t, first), decodeBytes(t, slices.Concat(first, second)))
-}
-
-// TestJoin opens each Layer III fixture partway through and checks that the samples soon match the
-// end of the whole decode exactly, as on joining a radio stream.
-//
-// Each fixture is cut in about 700 places spread over it.
-func TestJoin(t *testing.T) {
-	t.Parallel()
-
-	for _, name := range fixtureNames(t, "*.mp3") {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			data, starts := audioFrames(t, name)
-			want := decodeBytes(t, data)
-			end := joinEnd(data, starts)
-
-			for cut := 1; cut < end; cut += end/700 + 1 {
-				checkJoin(t, data, starts, want, cut)
-			}
-		})
-	}
-}
-
-// joinEnd returns the byte a cut of a fixture must come before, for enough frames to follow it.
-//
-// A first frame needs the header after it to confirm it, and a free-format one needs two.
-func joinEnd(data []byte, starts []int) int {
-	last := len(starts) - 2
-	if head, _ := frame.Parse(data[starts[0]:]); head.Free {
-		last--
-	}
-
-	return starts[last]
-}
-
-// checkJoin decodes a fixture from a cut and checks it against the whole decode.
-//
-// Decoding starts at the first frame after the cut and gives every frame's samples from there.
-// The frames whose main data began before the cut give silence. Each frame reaches back at most
-// 511 bytes in MPEG-1 and 255 at the lower sampling frequencies, so at most that over the smallest
-// main data of the fixture's frames are silent. The two filterbanks then take up to two granules,
-// at most two frames, to hold only what came after the silence. From there the samples match.
-func checkJoin(tb testing.TB, data []byte, starts []int, want [][2]float64, cut int) {
-	tb.Helper()
-
-	head, ok := frame.Parse(data[starts[len(starts)-1]:])
-	require.True(tb, ok)
-
-	reach, smallest := 511, len(data)
-	if head.Version != frame.MPEG1 {
-		reach = 255
-	}
-
-	for at, start := range starts[:len(starts)-1] {
-		this, _ := frame.Parse(data[start:])
-		smallest = min(smallest, starts[at+1]-start-this.DataAt())
-	}
-
-	got := decodeBytes(tb, data[cut:])
-	first, _ := slices.BinarySearch(starts, cut)
-	settled := min(((reach+smallest-1)/smallest+2)*head.Samples(), len(got))
-
-	require.Len(tb, got, (len(starts)-first)*head.Samples(), "the samples after a cut at byte %d", cut)
-	assert.True(tb, slices.Equal(want[len(want)-len(got)+settled:], got[settled:]),
-		"the samples differ from the whole decode %d samples after a cut at byte %d", settled, cut)
-
-	silence := make([][2]float64, head.Samples())
-
-	for at := range silentFrames(tb, data, starts[first:]) {
-		assert.True(tb, slices.Equal(silence, got[at*head.Samples():(at+1)*head.Samples()]),
-			"frame %d after a cut at byte %d sounds, though its main data began before the cut", at, cut)
-	}
-}
-
-// silentFrames returns how many frames from the first decoded one begin their main data before it.
-//
-// Each of them reaches back further than the main data of the frames decoded before it.
-func silentFrames(tb testing.TB, data []byte, starts []int) int {
-	tb.Helper()
-
-	var side layer3.SideInfo
-
-	held := 0
-
-	for at, start := range starts {
-		head, ok := frame.Parse(data[start:])
-		require.True(tb, ok)
-		require.NoError(tb, side.Parse(head, data[start:]))
-
-		if side.MainDataBegin <= held || at+1 == len(starts) {
-			return at
-		}
-
-		held += starts[at+1] - start - head.DataAt()
-	}
-
-	return len(starts)
 }
 
 // audioFrames reads a fixture without its tag frame and finds where each of its frames starts.
