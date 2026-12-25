@@ -52,6 +52,29 @@ func TestScanPastUnconfirmable(t *testing.T) {
 	}
 }
 
+// TestScanMeasuresLastFrames checks that a resync near the end of a free-format stream still finds a
+// frame when damage gave the stream a frame size that reaches past the end.
+//
+// The frames hold 417 bytes. Without the third header, the first frame measures 1251 bytes, which is
+// the size of the three frames after the junk. The stream thus gives 3 frames before the junk and 1
+// after it.
+func TestScanMeasuresLastFrames(t *testing.T) {
+	t.Parallel()
+
+	damaged := frames(freeHead, 9)
+	clear(damaged[2*417 : 2*417+frame.HeaderSize])
+	data := slices.Concat(damaged, []byte("junk!"), frames(freeHead, 3))
+
+	decoder, err := OpenStream(t.Context(), bytes.NewReader(data))
+	require.NoError(t, err)
+	require.Equal(t, 1251, decoder.scanner.first.Size())
+
+	got, err := readSamples(decoder)
+	require.ErrorIs(t, err, io.EOF)
+	assert.Len(t, got, 4*frame.MaxSamples)
+	assert.Equal(t, int64(1), decoder.Stats().Resyncs)
+}
+
 // TestScannerSeek checks that seeks forward, back and past the end stand the scanner at the frame
 // wanted, and that a canceled seek leaves it where it stands.
 func TestScannerSeek(t *testing.T) {

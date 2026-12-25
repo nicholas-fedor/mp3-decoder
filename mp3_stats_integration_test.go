@@ -17,10 +17,7 @@ import (
 	"github.com/nicholas-fedor/mp3-decoder/internal/mp3test"
 )
 
-// TestStats checks the counts of a clean stream, of a damaged CRC, of junk between frames and of
-// a stream joined midway. It also checks those of a clean Layer II stream with CRCs and a damaged
-// Layer II CRC, then a clean Layer I stream, a damaged Layer I CRC and a Layer I frame with the
-// forbidden allocation.
+// TestStats checks the counts of clean and damaged streams in each layer.
 //
 // The underflows after junk or a join are the frames whose main data begins before it, as their
 // side information gives. Every frame of the fixture that LAME encoded with CRCs passes its CRC. A
@@ -52,7 +49,10 @@ func TestStats(t *testing.T) {
 	layer1Forbidden[3*layer1Size+frame.HeaderSize+2] |= 0xf0
 
 	joint, jointStarts := audioFrames(t, "mpeg1-joint.mp3")
-	junk := slices.Concat(joint[:jointStarts[6]], []byte("junk!"), joint[jointStarts[6]:])
+	junk := insert(joint, jointStarts[6], []byte("junk!"))
+
+	free, freeStarts := audioFrames(t, "layer2-free.mp2")
+	freeJunk := insert(free, freeStarts[len(freeStarts)-2], []byte("junk!"))
 
 	tests := []struct {
 		name string
@@ -63,6 +63,9 @@ func TestStats(t *testing.T) {
 		{"a damaged CRC", damaged, mp3.Stats{Frames: frames, CRCMismatches: 1}},
 		{"junk", junk, mp3.Stats{
 			Frames: int64(len(jointStarts)), Resyncs: 1, Underflows: reachingBefore(t, joint, jointStarts, 6),
+		}},
+		{"junk before the last two free-format frames", freeJunk, mp3.Stats{
+			Frames: int64(len(freeStarts)), Resyncs: 1,
 		}},
 		{"joined midway", joint[jointStarts[3]:], mp3.Stats{
 			Frames: int64(len(jointStarts) - 3), Underflows: reachingBefore(t, joint, jointStarts, 3),

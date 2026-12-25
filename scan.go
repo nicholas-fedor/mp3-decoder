@@ -224,19 +224,22 @@ func (s *scanner) resync(ctx context.Context) (frame.Header, error) {
 
 // scan searches for the next frame that the header after it confirms and stops at it.
 //
+// Once the first frame is found, its header gives the frame size of a free-format stream.
+//
 // When the bytes buffered end before confirming a frame, the search reads more. When the stream has
-// ended, no more bytes can confirm the frame, so the search moves past its header.
+// ended, the frame is measured as the first one is. The search moves past its header when that does
+// not confirm it either.
 //
 // Parameters:
 //   - ctx: cancels the reading.
 //
 // Returns:
-//   - frame.Header: the frame's header, with the bitrate a free-format frame's spacing gives.
+//   - frame.Header: the frame's header, which holds a bitrate even in free format.
 //   - error: [io.EOF] when the stream ends before a frame is found, a read error, or the context's
 //     error.
 func (s *scanner) scan(ctx context.Context) (frame.Header, error) {
 	for {
-		at, head, ok := frame.Find(s.source.bytes(), nil)
+		at, head, ok := s.first.FindNext(s.source.bytes(), nil)
 		s.source.consume(at)
 
 		switch {
@@ -248,6 +251,12 @@ func (s *scanner) scan(ctx context.Context) (frame.Header, error) {
 				return frame.Header{}, err
 			}
 		case len(s.source.bytes()) >= frame.HeaderSize:
+			// Damage in the first frames can give the stream too large a size, which reaches past the last frames.
+			at, head, ok = frame.Find(s.source.bytes(), nil)
+			if ok && at == 0 {
+				return head, nil
+			}
+
 			s.source.consume(1)
 		default:
 			return frame.Header{}, io.EOF

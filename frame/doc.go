@@ -19,8 +19,9 @@
 // # Finding Frames
 //
 // Bytes inside a frame or in damage can look like a header. [Find] therefore finds the first frame
-// that the header after it confirms. A free-format frame needs two headers after it at one spacing, which gives its
-// bitrate.
+// that the header after it confirms. A free-format frame needs two headers after it at one spacing,
+// which gives its bitrate. After damage in a stream, [Header.FindNext] finds the next frame. It knows
+// the bitrate of a free-format stream, so one header is enough there too.
 //
 // # Checking and Seeking
 //

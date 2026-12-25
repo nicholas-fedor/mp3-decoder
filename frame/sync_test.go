@@ -127,6 +127,50 @@ func TestFindFreeFormat(t *testing.T) {
 	}
 }
 
+// TestFindNext checks that a search in a free-format stream of a known frame size confirms a frame of
+// that size by one header, and that it measures frames of another size or another stream.
+//
+// The window that ends before the next header holds three smaller frames, which [Find] would measure.
+func TestFindNext(t *testing.T) {
+	t.Parallel()
+
+	_, known, confirmed := Find(slices.Repeat(freeHead.Frame(300), 3), nil)
+	require.True(t, confirmed)
+
+	layer2FreeHead := mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer2}
+
+	tests := []struct {
+		name      string
+		window    []byte
+		at        int
+		size      int
+		confirmed bool
+	}{
+		{"junk before two frames", slices.Concat(make([]byte, 5), slices.Repeat(freeHead.Frame(300), 2)), 5, 300, true},
+		{"padded", slices.Concat(padded(freeHead).Frame(301), freeHead.Frame(300)), 0, 301, true},
+		{"window ends before the next header", slices.Repeat(freeHead.Frame(100), 3), 0, 0, false},
+		{"three frames of another size", slices.Repeat(freeHead.Frame(200), 3), 0, 200, true},
+		{"two frames of another size", slices.Repeat(freeHead.Frame(200), 2), 0, 0, false},
+		{"another stream", slices.Repeat(mpeg1Head.Frame(417), 2), 0, 417, true},
+		{"two frames of another free-format stream", slices.Repeat(layer2FreeHead.Frame(300), 2), 0, 0, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			at, head, confirmed := known.FindNext(tt.window, nil)
+
+			assert.Equal(t, tt.at, at)
+			assert.Equal(t, tt.confirmed, confirmed)
+
+			if confirmed {
+				assert.Equal(t, tt.size, head.Size())
+			}
+		})
+	}
+}
+
 // offGrid builds a 96-byte free-format Layer I frame that holds another such header 50 bytes in,
 // which no frame spacing of whole 4-byte slots can reach.
 func offGrid() []byte {

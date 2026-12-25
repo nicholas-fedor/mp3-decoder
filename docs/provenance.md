@@ -13,6 +13,7 @@ The decoder takes each part from the best source for it. Any source may be studi
 | `frame`: acceptance rules | FFmpeg, libavcodec/mpegaudiodecheader.h and mpegaudiodecheader.c |
 | `frame`: CRC-16 | Sieler and Sperschneider, section 4.3.3 and Table 22. dist10, lsf/decoder/common.c (update_CRC) |
 | `frame`: free-format frame size | mpg123, src/libmpg123/parse.c (guess_freeformat_framesize) and the bound in src/libmpg123/frame.h, 3456 bytes without the header. minimp3, minimp3.h (mp3d_find_frame), for the search from the end of the header on |
+| `frame`: free-format frame size kept after damage | mpg123, src/libmpg123/parse.c (decode_header) |
 | `container`: ID3v2 size | ID3v2.4. FFmpeg, libavformat/id3v2.c (ff_id3v2_match and ff_id3v2_tag_len) |
 | `container`: ID3v1 and Lyrics3 v2.00 trailers | ID3v1. Lyrics3 v2.00 |
 | `container`: APEv2 trailer | APEv2. FFmpeg, libavformat/apetag.c (ff_ape_parse_tag and ape_tag_read_field) |

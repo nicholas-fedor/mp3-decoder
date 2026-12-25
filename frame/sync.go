@@ -33,22 +33,65 @@ const (
 //   - Header: the header at that offset, or the zero Header when there is none.
 //   - bool: whether the frame was confirmed.
 func Find(window []byte, accept func(Header) bool) (int, Header, bool) {
-	var none Header
+	var unknown Header
 
-	for at := 0; at+HeaderSize <= len(window); at++ {
-		head, ok := Parse(window[at:])
-		if !ok || (accept != nil && !accept(head)) {
-			continue
+	return unknown.FindNext(window, accept)
+}
+
+// FindNext finds the next confirmed frame in window after damage in the header's stream.
+//
+// It searches as [Find] does, but takes the size of a free-format frame from the header's bitrate.
+// One header right after the frame then confirms it. When other bytes lie there, the frame is
+// measured, so the returned header can carry another bitrate. On the zero Header, it gives what Find
+// gives.
+//
+// When the window ends before the next header, the search stops without measuring the frame. Search a
+// longer window then. When the stream holds no more bytes, call Find, which measures the frame.
+//
+// Parameters:
+//   - window: the bytes to search.
+//   - accept: reports whether a header may start the frame, or nil to take any header.
+//
+// Returns:
+//   - int: the offset of the confirmed frame, or else the offset where a search of a longer window
+//     starts again.
+//   - Header: the header at that offset, or the zero Header when there is none.
+//   - bool: whether the frame was confirmed.
+func (h Header) FindNext(window []byte, accept func(Header) bool) (int, Header, bool) {
+	at, head, ok := nextHeader(window, 0, accept)
+
+	for ; ok; at, head, ok = nextHeader(window, at+1, accept) {
+		if head.Free && h.SameStream(head) {
+			head.Bitrate = h.Bitrate
 		}
 
-		head, judged := judge(window[at:], head)
+		found, judged := judge(window[at:], head)
+		if judged != rejected {
+			return at, found, judged == confirmed
+		}
+	}
 
-		switch judged {
-		case confirmed:
+	return at, head, false
+}
+
+// nextHeader finds the next header in window that may start a frame.
+//
+// Parameters:
+//   - window: the bytes to search.
+//   - from: the offset where the search starts.
+//   - accept: reports whether a header may start the frame, or nil to take any header.
+//
+// Returns:
+//   - int: the header's offset, or else the offset where a search of a longer window starts again.
+//   - Header: the header, or the zero Header when there is none.
+//   - bool: whether there is one.
+func nextHeader(window []byte, from int, accept func(Header) bool) (int, Header, bool) {
+	var none Header
+
+	for at := from; at+HeaderSize <= len(window); at++ {
+		head, ok := Parse(window[at:])
+		if ok && (accept == nil || accept(head)) {
 			return at, head, true
-		case undecided:
-			return at, head, false
-		default:
 		}
 	}
 
@@ -58,19 +101,27 @@ func Find(window []byte, accept func(Header) bool) (int, Header, bool) {
 
 // judge judges the frame at the start of frame by the headers after it.
 //
+// A free-format frame is measured when its bitrate is unknown, and when other bytes lie where its
+// bitrate puts the next header. It is not measured when the bytes end before that place.
+//
 // Parameters:
 //   - frame: the bytes from the frame's header onward.
 //   - head: the frame's header.
 //
 // Returns:
-//   - Header: the header, with the measured bitrate of a confirmed free-format frame.
+//   - Header: the header, with a new bitrate when measuring confirms the frame.
 //   - verdict: the verdict.
 func judge(frame []byte, head Header) (Header, verdict) {
-	if head.Free {
+	judged := rejected
+	if head.Bitrate != 0 {
+		judged = follows(frame, head, head.Size())
+	}
+
+	if judged == rejected && head.Free {
 		return measure(frame, head)
 	}
 
-	return head, follows(frame, head, head.Size())
+	return head, judged
 }
 
 // measure measures a free-format frame by the two headers after it.

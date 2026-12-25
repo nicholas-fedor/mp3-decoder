@@ -155,7 +155,7 @@ A reader that keeps returning neither bytes nor an error gives an error that wra
 | Package | Contents |
 | --- | --- |
 | [mp3](https://pkg.go.dev/github.com/nicholas-fedor/mp3-decoder) | The decoder (`Open`, `OpenStream` and `Decoder`) |
-| [frame](https://pkg.go.dev/github.com/nicholas-fedor/mp3-decoder/frame) | Header parsing (`Parse` and `Header`), frame sync (`Find`) and CRC checks |
+| [frame](https://pkg.go.dev/github.com/nicholas-fedor/mp3-decoder/frame) | Header parsing (`Parse` and `Header`), frame sync (`Find` and `Header.FindNext`) and CRC checks |
 | [container](https://pkg.go.dev/github.com/nicholas-fedor/mp3-decoder/container) | Tag sizes at the start and end of a stream (`TagSize` and `TrailerSize`), and Xing, Info, LAME and VBRI tags (`ParseInfo`) |
 
 `frame` and `container` don't import the decoder. Use them on their own to read a stream's format, length or tags without decoding any audio.
