@@ -44,6 +44,8 @@ func TestFind(t *testing.T) {
 	two := slices.Concat(mpeg1Head.Frame(417), mpeg1Head.Frame(417))
 	isLayer3 := func(h Header) bool { return h.Layer == Layer3 }
 
+	// tests holds windows, the filter, and where a frame is found. An unconfirmed row gives the offset
+	// where the search of a longer window starts.
 	tests := []struct {
 		name      string
 		window    []byte
@@ -91,6 +93,7 @@ func TestFind(t *testing.T) {
 func TestFindFreeFormat(t *testing.T) {
 	t.Parallel()
 
+	// tests holds windows of three frames and the size of the first one with its padding.
 	tests := []struct {
 		name   string
 		window []byte
@@ -139,6 +142,7 @@ func TestFindNext(t *testing.T) {
 
 	layer2FreeHead := mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer2}
 
+	// tests holds what follows damage in a stream of 300-byte frames, and the frame found in it.
 	tests := []struct {
 		name      string
 		window    []byte
@@ -167,6 +171,109 @@ func TestFindNext(t *testing.T) {
 			if confirmed {
 				assert.Equal(t, tt.size, head.Size())
 			}
+		})
+	}
+}
+
+// TestStreamBitrate checks that damage and junk among the first frames of a free-format stream do not
+// change its bitrate, and neither do the frames after another stream. It also checks that a header
+// keeps its own bitrate when no frame can be measured or the stream is not free format, and when a
+// longer window is needed.
+//
+// The header's own bitrate gives frames of 200 bytes.
+func TestStreamBitrate(t *testing.T) {
+	t.Parallel()
+
+	whole, junk, lost := freeHead.Frame(300), make([]byte, 50), make([]byte, 300)
+	large := padded(freeHead).Frame(301)
+	lookalike := mp3test.Place(freeHead.Frame(300), 120, freeHead.Bytes())
+	halves := mp3test.Place(freeHead.Frame(300), 150, freeHead.Bytes())
+	thirds := mp3test.Place(mp3test.Place(freeHead.Frame(300), 100, freeHead.Bytes()), 200, freeHead.Bytes())
+	run := mp3test.Place(freeHead.Frame(300), 100, slices.Repeat(freeHead.Bytes(), 12))
+	other, otherFree := slices.Repeat(mpeg1Head.Frame(417), 2), slices.Repeat(layer1FreeHead.Frame(96), 3)
+	falseHead := mp3test.Place(make([]byte, 50), 20, mpeg1Head.Bytes())
+
+	// tests holds the first bytes of streams, the frame size their bitrate gives, and whether that
+	// bitrate is final.
+	tests := []struct {
+		name   string
+		window []byte
+		head   mp3test.Header
+		size   int
+		final  bool
+	}{
+		{"no damage", slices.Repeat(whole, 10), freeHead, 300, true},
+		{"padded frames", slices.Repeat(slices.Concat(padded(freeHead).Frame(301), whole), 5), freeHead, 300, true},
+		{"Layer I", slices.Repeat(layer1FreeHead.Frame(96), 10), layer1FreeHead, 96, true},
+		{"fixed bitrate", mpeg1Head.Frame(417), mpeg1Head, 200, true},
+		{"second header lost", slices.Concat(whole, lost, slices.Repeat(whole, 10)), freeHead, 300, true},
+		{
+			"every second header lost at first",
+			slices.Concat(slices.Repeat(slices.Concat(whole, lost), 5), slices.Repeat(whole, 5)), freeHead, 300, true,
+		},
+		{
+			"every second header lost at first, padded frames",
+			slices.Concat(slices.Repeat(slices.Concat(large, make([]byte, 301)), 5), slices.Repeat(large, 5)),
+			freeHead, 300, true,
+		},
+		{
+			"equal junk after the first two frames",
+			slices.Concat(slices.Repeat(slices.Concat(whole, junk), 2), slices.Repeat(whole, 10)), freeHead, 300, false,
+		},
+		{
+			"equal loss from the first two frames",
+			slices.Concat(slices.Repeat(whole[:250], 2), slices.Repeat(whole, 10)), freeHead, 300, false,
+		},
+		{"bytes like a header in every frame", slices.Repeat(lookalike, 10), freeHead, 300, true},
+		{
+			"bytes like a header halfway through one frame",
+			slices.Concat(slices.Repeat(whole, 5), halves, slices.Repeat(whole, 5)), freeHead, 300, false,
+		},
+		{
+			"bytes like headers at each third of one frame",
+			slices.Concat(slices.Repeat(whole, 5), thirds, slices.Repeat(whole, 5)), freeHead, 300, false,
+		},
+		{
+			"a run of bytes like headers in one frame",
+			slices.Concat(slices.Repeat(whole, 3), run, slices.Repeat(whole, 6)), freeHead, 300, true,
+		},
+		{
+			"tie between two sizes",
+			slices.Concat(slices.Repeat(freeHead.Frame(417), 2), slices.Repeat(whole, 3)), freeHead, 300, false,
+		},
+		{
+			"another stream after three frames",
+			slices.Concat(slices.Repeat(whole, 3), other, slices.Repeat(freeHead.Frame(417), 20)), freeHead, 300, true,
+		},
+		{
+			"another free-format stream after three frames",
+			slices.Concat(slices.Repeat(whole, 3), otherFree, slices.Repeat(freeHead.Frame(417), 20)),
+			freeHead, 300, true,
+		},
+		{
+			"false header of another stream in equal junk",
+			slices.Concat(slices.Repeat(slices.Concat(whole, falseHead), 2), slices.Repeat(whole, 10)),
+			freeHead, 300, false,
+		},
+		{"seven frames measured", slices.Repeat(whole, 9), freeHead, 300, false},
+		{"no frame measured", slices.Repeat(whole, 2), freeHead, 200, false},
+		{"longest window", make([]byte, StreamHeadSize), freeHead, 200, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			head, ok := Parse(tt.head.Bytes())
+			require.True(t, ok)
+
+			head.Bitrate = head.freeBitrate(200)
+
+			bitrate, final := head.StreamBitrate(tt.window)
+			assert.Equal(t, tt.final, final)
+
+			head.Bitrate = bitrate
+			assert.Equal(t, tt.size, head.Size())
 		})
 	}
 }

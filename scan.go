@@ -26,7 +26,8 @@ type scanner struct {
 	source source
 	// tag is the stream's Xing, Info or VBRI tag, or the zero value when its first frame holds none.
 	tag container.Info
-	// first is the header of the stream's first frame.
+	// first is the header of the stream's first frame. Its bitrate gives every free-format frame its
+	// size.
 	first frame.Header
 	// frames is the number of the next frame.
 	frames int64
@@ -125,6 +126,29 @@ func (s *scanner) frame(ctx context.Context) (frame.Header, []byte, bool, error)
 	return head, data, resynced, nil
 }
 
+// measure gives the first header of a free-format stream the bitrate that the frames after it give.
+//
+// Parameters:
+//   - ctx: cancels the reading.
+//
+// Returns:
+//   - error: a read error, or the context's error.
+func (s *scanner) measure(ctx context.Context) error {
+	for {
+		bitrate, final := s.first.StreamBitrate(s.source.bytes())
+		if final || s.source.ended {
+			s.first.Bitrate = bitrate
+
+			return nil
+		}
+
+		err := s.source.ensure(ctx, min(len(s.source.bytes())+readSize, frame.StreamHeadSize))
+		if err != nil {
+			return err
+		}
+	}
+}
+
 // nextFrame moves to the next frame of the stream and returns its header.
 //
 // It steps over the tags a stream may carry between its frames. Any other bytes that are not a
@@ -188,7 +212,12 @@ func (s *scanner) open(ctx context.Context) error {
 		s.first = head
 	}
 
-	// The header that confirmed the first frame follows it, so the whole frame is buffered.
+	err = s.measure(ctx)
+	if err != nil {
+		return err
+	}
+
+	// A header was found one frame size after another, so the first frame's bytes are all buffered.
 	info, ok := container.ParseInfo(s.first, s.source.bytes()[:s.first.Size()])
 	if ok {
 		s.tag = info

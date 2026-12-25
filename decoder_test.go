@@ -82,6 +82,7 @@ func TestOpenStreamErrors(t *testing.T) {
 		},
 		{failAfter(mp3test.ID3v2{Body: 3 * readSize}.Bytes()[:100]), errSource, "failing in a tag", false},
 		{failAfter(bytes.Repeat([]byte{0xff}, 100)), errSource, "failing in a search", false},
+		{failAfter(frames(freeHead, 4)), errSource, "failing in the first free-format frames", false},
 		{&pausingReader{Reader: bytes.NewReader(nil), pauses: maxEmptyReads}, io.ErrNoProgress, "empty reads", false},
 	}
 

@@ -125,6 +125,9 @@ func Open(ctx context.Context, src io.ReadSeeker) (*Decoder, error) {
 // and is skipped. When its LAME extension gives the encoder delay and padding, the samples the
 // encoder added are left out, as Read describes. The decoder does not close src.
 //
+// A free-format header gives no frame size. Opening such a stream reads its first 10 frames or more to
+// find it, up to about 35 KiB.
+//
 // A tag that claims more bytes than the stream holds ends the stream.
 //
 // The context is checked before and after each read of src, so it cannot stop a read that blocks.

@@ -100,6 +100,35 @@ func TestDamagedHeader(t *testing.T) {
 	assert.Equal(t, want[after:], got[after-frame.MaxSamples:], "from the fourth frame after the tenth")
 }
 
+// TestDamagedFreeFormatStart checks that one damaged header among the first frames of a free-format
+// stream does not change the size of the frames after it.
+//
+// The frame before the damaged header is lost too when no other header confirms it. From the fourth
+// frame after the lost one on, the samples match again.
+func TestDamagedFreeFormatStart(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"free.mp3", "layer2-free.mp2", "layer2-free-128.mp2"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			data, starts := audioFrames(t, name)
+			want := decodeBytes(t, data)
+
+			for lost, start := range starts[:8] {
+				damaged := slices.Clone(data)
+				clear(damaged[start : start+frame.HeaderSize])
+
+				got := decodeBytes(t, damaged)
+				after := want[(lost+4)*frame.MaxSamples:]
+
+				require.GreaterOrEqual(t, len(got), len(want)-2*frame.MaxSamples, "frame %d", lost)
+				require.True(t, slices.Equal(after, got[len(got)-len(after):]), "samples after frame %d", lost)
+			}
+		})
+	}
+}
+
 // TestOversizedTag checks that a tag header that claims more bytes than the file holds costs no frame,
 // before the first frame or between two.
 //
