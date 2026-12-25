@@ -41,8 +41,12 @@ func Find(window []byte, accept func(Header) bool) (int, Header, bool) {
 // FindNext finds the next confirmed frame in window after damage in the header's stream.
 //
 // It searches as [Find] does, but takes the size of a free-format frame from the header's bitrate.
-// One header after the frame then confirms it. When no header lies there, the frame is measured, so
-// the returned header can carry another bitrate. On the zero Header, it gives what Find gives.
+// One header right after the frame then confirms it. When other bytes lie there, the frame is
+// measured, so the returned header can carry another bitrate. On the zero Header, it gives what Find
+// gives.
+//
+// When the window ends before the next header, the search stops without measuring the frame. Search a
+// longer window then. When the stream holds no more bytes, call Find, which measures the frame.
 //
 // Parameters:
 //   - window: the bytes to search.
@@ -97,8 +101,8 @@ func nextHeader(window []byte, from int, accept func(Header) bool) (int, Header,
 
 // judge judges the frame at the start of frame by the headers after it.
 //
-// A free-format frame is measured when its bitrate is unknown, and when no header lies where its
-// bitrate puts the next one.
+// A free-format frame is measured when its bitrate is unknown, and when other bytes lie where its
+// bitrate puts the next header. It is not measured when the bytes end before that place.
 //
 // Parameters:
 //   - frame: the bytes from the frame's header onward.
