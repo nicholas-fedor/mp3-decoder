@@ -3,7 +3,10 @@
 
 package frame
 
-import "slices"
+import (
+	"bytes"
+	"slices"
+)
 
 // verdict is what the bytes after a frame say about it.
 type verdict uint8
@@ -184,15 +187,24 @@ func (h Header) measureFrames(window []byte) ([]int, bool) {
 func nextHeader(window []byte, from int, accept func(Header) bool) (int, Header, bool) {
 	var none Header
 
-	for at := from; at+HeaderSize <= len(window); at++ {
+	// A header needs all its bytes, so a longer window looks at the last few offsets again.
+	end := max(0, len(window)-HeaderSize+1)
+
+	for at := from; at < end; at++ {
+		skip := bytes.IndexByte(window[at:end], syncByte)
+		if skip < 0 {
+			break
+		}
+
+		at += skip
+
 		head, ok := Parse(window[at:])
 		if ok && (accept == nil || accept(head)) {
 			return at, head, true
 		}
 	}
 
-	// A header needs all its bytes, so a longer window looks at the last few offsets again.
-	return max(0, len(window)-HeaderSize+1), none, false
+	return end, none, false
 }
 
 // judge judges the frame at the start of frame by the headers after it.
@@ -236,21 +248,18 @@ func judge(frame []byte, head Header) (Header, verdict) {
 //   - Header: the header, with the bitrate the frame's size gives when it is confirmed.
 //   - verdict: the verdict.
 func measure(frame []byte, head Header) (Header, verdict) {
-	// A header fills a whole number of slots in every layer, so each step stays on one.
-	for spacing := HeaderSize; spacing+head.slot() <= MaxSize; spacing += head.slot() {
-		size := spacing + head.padding()
+	// The next header follows a frame of the largest spacing at the latest.
+	end := MaxSize - head.slot() + head.padding() + HeaderSize
+	window := frame[:min(len(frame), end)]
 
-		switch follows(frame, head, size) {
-		case undecided:
-			return head, undecided
-		case confirmed:
-		default:
+	at, next, ok := nextHeader(window, HeaderSize+head.padding(), head.SameStream)
+	for ; ok; at, next, ok = nextHeader(window, at+1, head.SameStream) {
+		spacing := at - head.padding()
+		if spacing%head.slot() != 0 {
 			continue
 		}
 
-		next, _ := Parse(frame[size:])
-
-		switch follows(frame, head, size+spacing+next.padding()) {
+		switch follows(frame, head, at+spacing+next.padding()) {
 		case confirmed:
 			head.Bitrate = head.freeBitrate(spacing)
 
@@ -259,6 +268,10 @@ func measure(frame []byte, head Header) (Header, verdict) {
 			return head, undecided
 		default:
 		}
+	}
+
+	if len(window) < end {
+		return head, undecided
 	}
 
 	return head, rejected

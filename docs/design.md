@@ -127,6 +127,8 @@ So it accepts these, which a stricter reading would reject:
 | Free format, once it has it | Padding |
 | | Mode |
 
+Every header starts with a byte of 0xff, the first 8 of the sync word's 11 bits. A search skips from one such byte to the next and parses a header only there. Junk rarely holds many of them, so most of it is passed at the speed of a byte search.
+
 #### Free Format
 
 A free-format header gives no frame size. `Find` measures it from the next two headers. Two headers must follow at one spacing plus each frame's padding. The returned header then carries the bitrate that spacing gives, so its `Size` works like any other.
@@ -694,6 +696,7 @@ Measured with `go test -bench` on an AMD Ryzen 9 7950X. The joint stereo fixture
 | Polyphase synthesis, with the fast DCT | Random subband samples | About 3.3 µs a granule of one channel |
 | A frame through every stage | The joint stereo fixture | About 24 µs a frame |
 | Opening and decoding a whole stream | The joint stereo fixture | About 920 times faster than real time |
+| A search for the first frame | 64 KiB of random bytes before it | About 3 µs |
 | A seek, then reading the frame there | The joint stereo fixture, indexed | About 265 µs, mostly the 9 frames decoded before the sample |
 | A Layer I frame through every stage | Random stereo frames with samples in every subband | About 7.5 µs a frame of 384 samples |
 | A Layer II frame through every stage | Random stereo frames at 192 kbit/s | About 26 µs a frame of 1152 samples |
@@ -712,6 +715,8 @@ Each change was measured on its own, on the joint stereo fixture unless its row 
 | The IMDCTs generated as straight-line code | Long blocks from 2.9 µs to 1.8 µs, short blocks from 3.0 µs to 1.7 µs | Yes |
 | The linbits and signs of a pair read at once, with no branch on a sign | A pair from random bits takes 6 to 8 ns instead of 11 to 16 ns, the same bits | Yes |
 | The table of powers with both signs | Requantizing random values from 330 ns to 180 ns a granule, the same bits | Yes |
+| Searching for a frame only at bytes of 0xff | 64 KiB of random bytes from 430 µs to 2.8 µs, but as many 0xff bytes from 405 µs to 498 µs | Yes |
+| Measuring a free-format frame only at bytes of 0xff | A frame of 1306 random bytes from 9.8 µs to 0.14 µs | Yes |
 | Synthesis windowing with each sample's sum in a register | Synthesis from 3.3 µs to 4.3 µs, since each addition waits on the one before | No |
 | Skipping the IMDCT of subbands whose lines are all 0 | Not built. Its gain depends on how many subbands are silent. The fixtures, a tone with clicks, leave about 21 of 32 silent, far more than music, so they cannot measure it fairly | No |
 

@@ -4,6 +4,7 @@
 package frame
 
 import (
+	"bytes"
 	"slices"
 	"testing"
 
@@ -55,6 +56,12 @@ func TestFind(t *testing.T) {
 	}{
 		{name: "frame at the start", window: two, at: 0, confirmed: true},
 		{name: "junk before the frame", window: slices.Concat([]byte{0x00, 0x11, 0xff, 0x00}, two), at: 4, confirmed: true},
+		{
+			name:      "bytes of 0xff before the frame",
+			window:    slices.Concat(bytes.Repeat([]byte{0xff}, 9), two),
+			at:        9,
+			confirmed: true,
+		},
 		{name: "false sync before the frame", window: slices.Concat(mpeg1Head.Frame(10), two), at: 10, confirmed: true},
 		{
 			name:   "stream changes at the next header",
@@ -67,6 +74,7 @@ func TestFind(t *testing.T) {
 			accept: isLayer3, at: 834, confirmed: true,
 		},
 		{name: "window ends before the next header", window: two[:419], at: 0},
+		{name: "window ends after a header", window: slices.Concat([]byte{0xff}, mpeg1Head.Bytes()), at: 1},
 		{name: "no frame", window: make([]byte, 16), at: 13},
 		{name: "shorter than a header", window: []byte{0xff, 0xfb}, at: 0},
 	}
@@ -93,7 +101,8 @@ func TestFind(t *testing.T) {
 func TestFindFreeFormat(t *testing.T) {
 	t.Parallel()
 
-	// tests holds windows of three frames and the size of the first one with its padding.
+	// tests holds windows of three frames and the size of the first one with its padding. The headers
+	// off the slot grid lie 50 bytes apart, which is no whole number of 4-byte slots.
 	tests := []struct {
 		name   string
 		window []byte
@@ -106,8 +115,28 @@ func TestFindFreeFormat(t *testing.T) {
 			slices.Concat(layer1FreeHead.Frame(96), padded(layer1FreeHead).Frame(100), layer1FreeHead.Frame(96)), 96,
 		},
 		{
-			"Layer I header off the slot grid",
-			slices.Concat(offGrid(), padded(layer1FreeHead).Frame(100), layer1FreeHead.Frame(96)), 96,
+			"Layer I headers off the slot grid",
+			slices.Concat(
+				mp3test.Place(layer1FreeHead.Frame(96), 50, layer1FreeHead.Bytes()),
+				mp3test.Place(padded(layer1FreeHead).Frame(100), 4, layer1FreeHead.Bytes()),
+				layer1FreeHead.Frame(96),
+			),
+			96,
+		},
+		{
+			"header of another stream halfway through the frame",
+			slices.Concat(
+				mp3test.Place(freeHead.Frame(300), 150, mpeg2Head.Bytes()), freeHead.Frame(300), freeHead.Frame(300),
+			),
+			300,
+		},
+		{
+			"headers of its own stream and another one inside the frame",
+			slices.Concat(
+				mp3test.Place(mp3test.Place(freeHead.Frame(300), 100, freeHead.Bytes()), 150, mpeg2Head.Bytes()),
+				freeHead.Frame(300), freeHead.Frame(300),
+			),
+			300,
 		},
 		{"only a header", slices.Repeat(freeHead.Bytes(), 3), HeaderSize},
 		{"largest unpadded", slices.Repeat(freeHead.Frame(MaxSize-1), 3), MaxSize - 1},
@@ -278,12 +307,6 @@ func TestStreamBitrate(t *testing.T) {
 	}
 }
 
-// offGrid builds a 96-byte free-format Layer I frame that holds another such header 50 bytes in,
-// which no frame spacing of whole 4-byte slots can reach.
-func offGrid() []byte {
-	return mp3test.Place(layer1FreeHead.Frame(96), 50, layer1FreeHead.Bytes())
-}
-
 // TestFindFreeFormatTooLarge checks that Find takes no frame of a free-format stream whose padded
 // frames would pass [MaxSize], even where the frame itself does not.
 func TestFindFreeFormatTooLarge(t *testing.T) {
@@ -296,26 +319,34 @@ func TestFindFreeFormatTooLarge(t *testing.T) {
 	}
 }
 
-// TestFindFreeFormatUnconfirmed covers a free-format frame the window ends before confirming, one
-// with no header after it and one with a second header but no third.
+// TestFindFreeFormatUnconfirmed covers free-format frames that the headers after them do not confirm.
 func TestFindFreeFormatUnconfirmed(t *testing.T) {
 	t.Parallel()
 
-	short := slices.Concat(freeHead.Frame(300), freeHead.Frame(300))
-	at, _, confirmed := Find(short, nil)
+	// tests holds windows and the offset where the search of a longer window starts. That is the frame
+	// itself while a longer window may still confirm it, and the end of the window otherwise.
+	tests := []struct {
+		name   string
+		window []byte
+		at     int
+	}{
+		{"window ends before the second header", freeHead.Frame(300), 0},
+		{"window ends before the third header", slices.Repeat(freeHead.Frame(300), 2), 0},
+		{"no second header", freeHead.Frame(2 * MaxSize), 2*MaxSize - HeaderSize + 1},
+		{
+			"no third header",
+			slices.Concat(freeHead.Frame(300), freeHead.Frame(2*MaxSize)), 300 + 2*MaxSize - HeaderSize + 1,
+		},
+	}
 
-	assert.Zero(t, at)
-	assert.False(t, confirmed)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	lone := freeHead.Frame(2 * MaxSize)
-	at, _, confirmed = Find(lone, nil)
+			at, _, confirmed := Find(tt.window, nil)
 
-	assert.Equal(t, len(lone)-HeaderSize+1, at)
-	assert.False(t, confirmed)
-
-	pair := slices.Concat(freeHead.Frame(300), freeHead.Frame(2*MaxSize))
-	at, _, confirmed = Find(pair, nil)
-
-	assert.Equal(t, len(pair)-HeaderSize+1, at)
-	assert.False(t, confirmed)
+			assert.Equal(t, tt.at, at)
+			assert.False(t, confirmed)
+		})
+	}
 }

@@ -115,6 +115,8 @@ const (
 const (
 	// syncWord is the sync word.
 	syncWord = 0x7ff
+	// syncByte is the first byte of every header, which holds the first 8 of the sync word's 11 bits.
+	syncByte = syncWord >> 3
 	// twoBits masks a two-bit field.
 	twoBits = 0x3
 	// fourBits masks a four-bit field.

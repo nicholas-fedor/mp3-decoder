@@ -59,13 +59,12 @@ func FuzzParse(f *testing.F) {
 	})
 }
 
-// FuzzFind checks the offsets Find returns and the frames it confirms.
+// FuzzFind checks that Find finds what a search that tries every offset and every spacing finds.
 //
-// Every offset lies within the window. A confirmed frame parses to the returned header, and a
-// header of its stream follows it. No frame of its bitrate is smaller than a header or larger than
-// [MaxSize]. A search that knows the returned header finds the same frame. The frame size that the
-// whole window gives a free-format stream fits the window. A final one stays the same when the window
-// grows.
+// A header of its stream follows a confirmed frame at the size the returned header gives. No frame of
+// its bitrate is smaller than a header or larger than [MaxSize]. A search that knows the returned
+// header finds the same frame. The frame size that the whole window gives a free-format stream fits
+// the window. A final one stays the same when the window grows.
 //
 // The seed corpus holds two frames, junk before them, a window that ends before the second header and
 // three free-format streams. One of those has the largest frames, and one has frames of only a header.
@@ -84,16 +83,15 @@ func FuzzFind(f *testing.F) {
 	f.Fuzz(func(t *testing.T, window []byte) {
 		at, head, found := Find(window, nil)
 
-		require.GreaterOrEqual(t, at, 0)
-		require.LessOrEqual(t, at, len(window))
+		wantAt, wantHead, wantFound := findEverywhere(window)
+		require.Equal(t, wantAt, at)
+		require.Equal(t, wantHead, head)
+		require.Equal(t, wantFound, found)
 
 		if !found {
 			return
 		}
 
-		parsed, ok := Parse(window[at:])
-		require.True(t, ok)
-		assert.True(t, head.SameStream(parsed))
 		assert.GreaterOrEqual(t, head.MinSize(), HeaderSize)
 		assert.Equal(t, confirmed, follows(window[at:], head, head.Size()))
 
@@ -115,4 +113,52 @@ func FuzzFind(f *testing.F) {
 		head.Padding = true
 		assert.LessOrEqual(t, head.Size(), MaxSize)
 	})
+}
+
+// findEverywhere finds the first confirmed frame in window as [Find] does, but parses a header at
+// every offset.
+func findEverywhere(window []byte) (int, Header, bool) {
+	at := 0
+
+	for ; at+HeaderSize <= len(window); at++ {
+		head, ok := Parse(window[at:])
+		if !ok {
+			continue
+		}
+
+		judged := follows(window[at:], head, head.Size())
+		if head.Free {
+			head, judged = measureEverywhere(window[at:], head)
+		}
+
+		if judged != rejected {
+			return at, head, judged == confirmed
+		}
+	}
+
+	return at, Header{}, false
+}
+
+// measureEverywhere measures a free-format frame by the two headers after it, but tries every spacing
+// a frame can have.
+func measureEverywhere(frame []byte, head Header) (Header, verdict) {
+	for spacing := HeaderSize; spacing+head.slot() <= MaxSize; spacing += head.slot() {
+		size := spacing + head.padding()
+
+		judged := follows(frame, head, size)
+		if judged == confirmed {
+			next, _ := Parse(frame[size:])
+			judged = follows(frame, head, size+spacing+next.padding())
+		}
+
+		if judged == confirmed {
+			head.Bitrate = head.freeBitrate(spacing)
+		}
+
+		if judged != rejected {
+			return head, judged
+		}
+	}
+
+	return head, rejected
 }
