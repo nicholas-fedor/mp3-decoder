@@ -122,39 +122,23 @@ func decodeAll(tb testing.TB, data []byte) ([][2]float64, error) {
 	}
 }
 
-// FuzzJoin opens a Layer III fixture at any byte, as on joining a radio stream, and checks that the
-// samples soon match the end of the whole decode.
+// FuzzJoin opens any fixture or a Layer I stream at any byte, as on joining a radio stream, and checks
+// that the samples soon match the end of the whole decode.
 //
-// The fuzzer picks the fixture and the cut. The seed corpus cuts each fixture inside its first
-// frame and partway through.
+// The fuzzer picks the stream and the cut. The seed corpus cuts each stream inside its first frame
+// and partway through.
 func FuzzJoin(f *testing.F) {
-	type fixture struct {
-		data   []byte
-		starts []int
-		want   [][2]float64
-		end    int
-	}
+	streams := decodedStreams(f)
 
-	names := fixtureNames(f, "*.mp3")
-	fixtures := make([]fixture, 0, len(names))
-
-	for _, name := range names {
-		data, starts := audioFrames(f, name)
-
-		fixtures = append(fixtures, fixture{
-			data: data, starts: starts, want: decodeBytes(f, data), end: joinEnd(data, starts),
-		})
-	}
-
-	for pick := range fixtures {
+	for pick := range streams {
 		f.Add(uint8(pick), uint16(1))
-		f.Add(uint8(pick), uint16(fixtures[pick].end/2))
+		f.Add(uint8(pick), uint16(streams[pick].end/2))
 	}
 
 	f.Fuzz(func(t *testing.T, pick uint8, at uint16) {
-		chosen := fixtures[int(pick)%len(fixtures)]
+		stream := &streams[int(pick)%len(streams)]
 
-		checkJoin(t, chosen.data, chosen.starts, chosen.want, 1+int(at)%(chosen.end-1))
+		checkJoin(t, stream, 1+int(at)%(stream.end-1))
 	})
 }
 

@@ -13,7 +13,6 @@ import (
 
 	"github.com/nicholas-fedor/mp3-decoder"
 	"github.com/nicholas-fedor/mp3-decoder/frame"
-	"github.com/nicholas-fedor/mp3-decoder/internal/layer3"
 	"github.com/nicholas-fedor/mp3-decoder/internal/mp3test"
 )
 
@@ -63,13 +62,13 @@ func TestStats(t *testing.T) {
 		{"clean", protected, mp3.Stats{Frames: frames}},
 		{"a damaged CRC", damaged, mp3.Stats{Frames: frames, CRCMismatches: 1}},
 		{"junk", junk, mp3.Stats{
-			Frames: int64(len(jointStarts)), Resyncs: 1, Underflows: reachingBefore(t, joint, jointStarts, 6),
+			Frames: int64(len(jointStarts)), Resyncs: 1, Underflows: int64(silentFrames(t, joint, jointStarts[6:])),
 		}},
 		{"junk before the last two free-format frames", freeJunk, mp3.Stats{
 			Frames: int64(len(freeStarts)), Resyncs: 1,
 		}},
 		{"joined midway", joint[jointStarts[3]:], mp3.Stats{
-			Frames: int64(len(jointStarts) - 3), Underflows: reachingBefore(t, joint, jointStarts, 3),
+			Frames: int64(len(jointStarts) - 3), Underflows: int64(silentFrames(t, joint, jointStarts[3:])),
 		}},
 		{"a clean Layer II stream with CRCs", layer2, mp3.Stats{Frames: int64(len(layer2Starts))}},
 		{"a damaged Layer II CRC", layer2Damaged, mp3.Stats{Frames: int64(len(layer2Starts)), CRCMismatches: 1}},
@@ -195,33 +194,4 @@ func TestStatsTinyFrames(t *testing.T) {
 			assert.Equal(t, tt.want, decoder.Stats())
 		})
 	}
-}
-
-// reachingBefore counts the frames from one on whose main data begins before the main data of
-// that one, which the decoder lacks after junk or a join there.
-//
-// The bit reservoir holds up to 511 bytes of the main data from that frame on.
-func reachingBefore(tb testing.TB, data []byte, starts []int, from int) int64 {
-	tb.Helper()
-
-	var (
-		side  layer3.SideInfo
-		count int64
-	)
-
-	held := 0
-
-	for _, at := range starts[from:] {
-		head, ok := frame.Parse(data[at:])
-		require.True(tb, ok)
-		require.NoError(tb, side.Parse(head, data[at:]))
-
-		if side.MainDataBegin > held {
-			count++
-		}
-
-		held = min(held+head.Size()-head.DataAt(), 511)
-	}
-
-	return count
 }
