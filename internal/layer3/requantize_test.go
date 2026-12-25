@@ -80,18 +80,10 @@ func TestRequantizeTables(t *testing.T) {
 func TestRequantize(t *testing.T) {
 	t.Parallel()
 
-	kinds := []GranuleInfo{
-		{},
-		{BlockType: StartBlock},
-		{BlockType: StopBlock},
-		{BlockType: ShortBlocks},
-		{BlockType: ShortBlocks, MixedBlock: true},
-	}
-
 	rng := rand.New(rand.NewPCG(11, 12))
 
 	for _, widths := range publishedWidths {
-		for _, kind := range kinds {
+		for _, kind := range blockKinds {
 			for _, scale := range []bool{false, true} {
 				for _, preflag := range []bool{false, true} {
 					info := kind

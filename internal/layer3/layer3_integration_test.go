@@ -95,15 +95,14 @@ func TestParseLayouts(t *testing.T) {
 	lsf := full
 	lsf.ScalefacCompress = 511
 
-	// tests holds a header, its side information, and whether the frame is an MPEG-1 one.
+	// tests holds a header and its side information.
 	tests := []struct {
-		name  string
-		head  mp3test.Header
-		side  mp3test.SideInfo
-		mpeg1 bool
+		name string
+		head mp3test.Header
+		side mp3test.SideInfo
 	}{
 		{
-			name: "MPEG-1 joint stereo", mpeg1: true,
+			name: "MPEG-1 joint stereo",
 			head: mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer3, Bitrate: 9, Mode: mp3test.JointStereo},
 			side: mp3test.SideInfo{
 				MainDataBegin: 511, PrivateBits: 5, SCFSI: [2][4]bool{{true, false, true, false}, {false, true, false, true}},
@@ -111,7 +110,7 @@ func TestParseLayouts(t *testing.T) {
 			},
 		},
 		{
-			name: "MPEG-1 mono with a CRC", mpeg1: true,
+			name: "MPEG-1 mono with a CRC",
 			head: mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer3, Bitrate: 9, Mode: mp3test.Mono, Protected: true},
 			side: mp3test.SideInfo{
 				MainDataBegin: 300, SCFSI: [2][4]bool{{true, true, true, true}},
@@ -141,8 +140,10 @@ func TestParseLayouts(t *testing.T) {
 			require.NoError(t, got.Parse(head, data))
 			assert.Equal(t, int(tt.side.MainDataBegin), got.MainDataBegin)
 
+			mpeg1 := tt.head.Version == mp3test.MPEG1
 			granules := 1
-			if tt.mpeg1 {
+
+			if mpeg1 {
 				granules = 2
 
 				assert.Equal(t, tt.side.SCFSI[:head.Channels()], got.SCFSI[:head.Channels()])
@@ -150,7 +151,7 @@ func TestParseLayouts(t *testing.T) {
 
 			for gr := range granules {
 				for ch := range head.Channels() {
-					assert.Equal(t, want(tt.side.Granules[gr][ch], tt.mpeg1), got.Granules[gr][ch], "granule %d channel %d", gr, ch)
+					assert.Equal(t, want(tt.side.Granules[gr][ch], mpeg1), got.Granules[gr][ch], "granule %d channel %d", gr, ch)
 				}
 			}
 		})
