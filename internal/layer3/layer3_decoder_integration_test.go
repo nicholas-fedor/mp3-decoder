@@ -23,7 +23,7 @@ import (
 func TestDecodeEncodedFiles(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"mpeg1-joint.mp3", "mpeg1-mono.mp3", "protected.mp3"} {
+	for _, name := range encodedMPEG1Files {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 

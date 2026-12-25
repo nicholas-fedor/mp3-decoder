@@ -187,34 +187,28 @@ func TestSpectrumEnds(t *testing.T) {
 func TestSpectrumEncodedFiles(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"mpeg1-joint.mp3", "mpeg1-mono.mp3", "protected.mp3"} {
+	for _, name := range encodedMPEG1Files {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			var (
-				side      layer3.SideInfo
-				reservoir layer3.Reservoir
-				stream    bits.Reader
-				factors   [2]layer3.Scalefactors
-				spectrum  layer3.Spectrum
-				lines     [576]float64
+				stream   bits.Reader
+				factors  [2]layer3.Scalefactors
+				spectrum layer3.Spectrum
+				lines    [576]float64
 			)
 
-			for at, data := range encodedFrames(t, name) {
-				head, _ := frame.Parse(data)
-				require.NoError(t, side.Parse(head, data))
-
-				main, _ := reservoir.MainData(side.MainDataBegin, data[head.DataAt():])
+			for at, f := range parsedFrames(t, name) {
 				start := 0
 
 				for gr := range 2 {
-					for ch := range head.Channels() {
-						info := &side.Granules[gr][ch]
+					for ch := range f.head.Channels() {
+						info := &f.side.Granules[gr][ch]
 						end := start + info.Part23Length
 
-						stream.Reset(main, start)
-						factors[ch].Read(&stream, head, &side, gr, ch)
-						spectrum.Read(&stream, head, info, end)
+						stream.Reset(f.main, start)
+						factors[ch].Read(&stream, f.head, &f.side, gr, ch)
+						spectrum.Read(&stream, f.head, info, end)
 
 						assert.GreaterOrEqual(t, spectrum.Decoded, 2*info.BigValues, "frame %d", at)
 

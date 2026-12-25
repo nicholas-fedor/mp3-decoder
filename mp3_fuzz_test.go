@@ -21,14 +21,9 @@ import (
 // FuzzRead opens and decodes any bytes as a stream, and checks that decoding ends, that every
 // sample is a number, and that no more samples come out than frames fit the bytes.
 //
-// The seed corpus holds the first frames of each MPEG-1 Layer III fixture and of the Layer II
-// fixtures in joint stereo, of the lower sampling frequencies and in free format, which the fuzzer
-// damages.
+// The seed corpus holds the first frames of each fixture, which the fuzzer damages.
 func FuzzRead(f *testing.F) {
-	for _, name := range []string{
-		"mpeg1-joint.mp3", "mpeg1-mono.mp3", "protected.mp3", "free.mp3",
-		"layer2-joint.mp2", "layer2-mpeg2.mp2", "layer2-free.mp2",
-	} {
+	for _, name := range fixtureNames(f, "*.mp[23]") {
 		data, err := os.ReadFile("testdata/" + name)
 		require.NoError(f, err)
 
@@ -127,8 +122,8 @@ func decodeAll(tb testing.TB, data []byte) ([][2]float64, error) {
 	}
 }
 
-// FuzzJoin opens a fixture at any byte, as on joining a radio stream, and checks that the samples
-// soon match the end of the whole decode.
+// FuzzJoin opens a Layer III fixture at any byte, as on joining a radio stream, and checks that the
+// samples soon match the end of the whole decode.
 //
 // The fuzzer picks the fixture and the cut. The seed corpus cuts each fixture inside its first
 // frame and partway through.
@@ -140,19 +135,15 @@ func FuzzJoin(f *testing.F) {
 		end    int
 	}
 
-	names := []string{"mpeg1-joint.mp3", "mpeg1-mono.mp3", "protected.mp3", "mpeg2.mp3", "mpeg25.mp3", "free.mp3"}
+	names := fixtureNames(f, "*.mp3")
 	fixtures := make([]fixture, 0, len(names))
 
 	for _, name := range names {
 		data, starts := audioFrames(f, name)
 
-		// A first frame needs the header after it to confirm it, and a free-format one needs two.
-		last := len(starts) - 2
-		if head, _ := frame.Parse(data[starts[0]:]); head.Free {
-			last--
-		}
-
-		fixtures = append(fixtures, fixture{data: data, starts: starts, want: decodeBytes(f, data), end: starts[last]})
+		fixtures = append(fixtures, fixture{
+			data: data, starts: starts, want: decodeBytes(f, data), end: joinEnd(data, starts),
+		})
 	}
 
 	for pick := range fixtures {
@@ -167,19 +158,19 @@ func FuzzJoin(f *testing.F) {
 	})
 }
 
-// FuzzSeek seeks a fixture opened as a file to any samples, and checks that the samples after each
-// seek are those of a decode from the start, bit for bit.
+// FuzzSeek seeks a Layer III fixture opened as a file to any samples, and checks that the samples
+// after each seek are those of a decode from the start, bit for bit.
 //
 // Each fixture is taken alone and joined to a copy of itself, which a walk indexes. The fuzzer
-// picks the fixture, then for each seek two bytes for the sample and one for the samples read
-// after it. The seed corpus seeks each fixture to its end, its start and its middle.
+// picks the fixture, then for each seek two bytes for the sample and one for the samples read after
+// it. The seed corpus seeks each fixture to its end, its start and its middle.
 func FuzzSeek(f *testing.F) {
 	type fixture struct {
 		data []byte
 		want [][2]float64
 	}
 
-	names := []string{"mpeg1-joint.mp3", "mpeg1-mono.mp3", "protected.mp3", "mpeg2.mp3", "mpeg25.mp3", "free.mp3"}
+	names := fixtureNames(f, "*.mp3")
 	fixtures := make([]fixture, 0, 2*len(names))
 
 	for _, name := range names {

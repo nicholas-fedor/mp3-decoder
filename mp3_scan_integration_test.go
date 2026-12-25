@@ -266,36 +266,38 @@ func TestAnotherStream(t *testing.T) {
 	assert.Equal(t, decodeBytes(t, first), decodeBytes(t, slices.Concat(first, second)))
 }
 
-// TestJoin opens each fixture partway through and checks that the samples soon match the end of
-// the whole decode exactly, as on joining a radio stream.
+// TestJoin opens each Layer III fixture partway through and checks that the samples soon match the
+// end of the whole decode exactly, as on joining a radio stream.
 //
-// A first frame needs the header after it to confirm it, and a free-format one needs two. Cuts in
-// the last frames leave too few, so they are left out. The free-format fixture is cut more
-// sparsely, since each cut measures its frames anew.
+// Each fixture is cut in about 700 places spread over it.
 func TestJoin(t *testing.T) {
 	t.Parallel()
 
-	steps := map[string]int{
-		"mpeg1-joint.mp3": 7, "mpeg1-mono.mp3": 7, "protected.mp3": 7, "mpeg2.mp3": 7, "mpeg25.mp3": 3, "free.mp3": 211,
-	}
-
-	for name, step := range steps {
+	for _, name := range fixtureNames(t, "*.mp3") {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			data, starts := audioFrames(t, name)
 			want := decodeBytes(t, data)
+			end := joinEnd(data, starts)
 
-			last := len(starts) - 2
-			if head, _ := frame.Parse(data[starts[0]:]); head.Free {
-				last--
-			}
-
-			for cut := 1; cut < starts[last]; cut += step {
+			for cut := 1; cut < end; cut += end/700 + 1 {
 				checkJoin(t, data, starts, want, cut)
 			}
 		})
 	}
+}
+
+// joinEnd returns the byte a cut of a fixture must come before, for enough frames to follow it.
+//
+// A first frame needs the header after it to confirm it, and a free-format one needs two.
+func joinEnd(data []byte, starts []int) int {
+	last := len(starts) - 2
+	if head, _ := frame.Parse(data[starts[0]:]); head.Free {
+		last--
+	}
+
+	return starts[last]
 }
 
 // checkJoin decodes a fixture from a cut and checks it against the whole decode.

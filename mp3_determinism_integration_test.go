@@ -70,7 +70,7 @@ func TestGolden(t *testing.T) {
 
 	var got strings.Builder
 
-	for _, name := range fixtureNames(t) {
+	for _, name := range fixtureNames(t, "*.mp[23]") {
 		fmt.Fprintf(&got, "%s %x\n", name, conformance.Digest(decodeFile(t, name)))
 	}
 

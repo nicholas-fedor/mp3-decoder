@@ -58,7 +58,7 @@ func TestSeek(t *testing.T) {
 
 	streams := map[string][]byte{"Layer I": layer1Stream(t, 30)}
 
-	for _, name := range fixtureNames(t) {
+	for _, name := range fixtureNames(t, "*.mp[23]") {
 		data, err := os.ReadFile("testdata/" + name)
 		require.NoError(t, err)
 

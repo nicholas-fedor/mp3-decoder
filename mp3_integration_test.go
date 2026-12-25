@@ -102,8 +102,8 @@ func TestGapless(t *testing.T) {
 	t.Parallel()
 
 	samples := map[string]int{
-		"mpeg1-joint.mp3": 22050, "mpeg1-mono.mp3": 22050, "protected.mp3": 22050, "free.mp3": 22050,
-		"mpeg2.mp3": 11025, "mpeg25.mp3": 5184,
+		"mpeg1-joint.mp3": 22050, "mpeg1-mono.mp3": 22050, "mpeg1-noise.mp3": 22050, "protected.mp3": 22050,
+		"free.mp3": 22050, "mpeg2.mp3": 11025, "mpeg25.mp3": 5184,
 	}
 
 	for name, want := range samples {
@@ -132,15 +132,15 @@ func TestGapless(t *testing.T) {
 	}
 }
 
-// TestLen checks that each fixture opened as a file knows its length, and that the length is the
-// number of samples it decodes to.
+// TestLen checks that each Layer III fixture opened as a file knows its length, and that the length
+// is the number of samples it decodes to.
 //
-// Each fixture is opened alone, wrapped in tags at both ends, and joined to a copy of itself,
-// whose tag frame's byte count then no longer matches, so a walk counts the frames.
+// Each fixture is opened alone, wrapped in tags at both ends, and joined to a copy of itself, whose
+// tag frame's byte count then no longer matches, so a walk counts the frames.
 func TestLen(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"mpeg1-joint.mp3", "mpeg1-mono.mp3", "protected.mp3", "free.mp3", "mpeg2.mp3", "mpeg25.mp3"} {
+	for _, name := range fixtureNames(t, "*.mp3") {
 		data, err := os.ReadFile("testdata/" + name)
 		require.NoError(t, err)
 
@@ -252,13 +252,13 @@ func TestReadEnd(t *testing.T) {
 	}
 }
 
-// fixtureNames returns the file name of every stream in testdata, in order.
-func fixtureNames(t *testing.T) []string {
-	t.Helper()
+// fixtureNames returns the name of every file in testdata that matches a pattern, in order.
+func fixtureNames(tb testing.TB, pattern string) []string {
+	tb.Helper()
 
-	names, err := filepath.Glob("testdata/*.mp[23]")
-	require.NoError(t, err)
-	require.NotEmpty(t, names)
+	names, err := filepath.Glob("testdata/" + pattern)
+	require.NoError(tb, err)
+	require.NotEmpty(tb, names)
 
 	for at, name := range names {
 		names[at] = filepath.Base(name)
