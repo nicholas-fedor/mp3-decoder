@@ -15,6 +15,8 @@ import (
 )
 
 // Decoder decodes an MPEG audio stream into PCM samples.
+//
+// A Decoder is not safe for concurrent use. Decoders with separate sources can be used at the same time.
 type Decoder struct {
 	// pending holds the samples of pcm that Read has not handed out.
 	pending [][2]float64
