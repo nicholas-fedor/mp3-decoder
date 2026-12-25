@@ -47,7 +47,7 @@ func (f *interruptedFile) Read(p []byte) (int, error) {
 }
 
 // TestSeek checks that the samples after a seek are those of a decode from the start, bit for bit,
-// on every fixture and on a Layer I stream.
+// on every fixture, on a Layer I stream and on free-format tracks with frames of two sizes.
 //
 // Each stream is opened alone and joined to a copy of itself. Open walks every joined stream, which
 // indexes its frames. It walks a stream alone only when no tag frame gives its length. The seeks run
@@ -56,7 +56,14 @@ func (f *interruptedFile) Read(p []byte) (int, error) {
 func TestSeek(t *testing.T) {
 	t.Parallel()
 
-	streams := map[string][]byte{"Layer I": layer1Stream(t, 30)}
+	large, _ := audioFrames(t, "free.mp3")
+	small := freeFormat(t, "mpeg1-mono.mp3")
+
+	streams := map[string][]byte{
+		"Layer I":                  layer1Stream(t, 30),
+		"large, then small frames": slices.Concat(large, small),
+		"small, then large frames": slices.Concat(small, large),
+	}
 
 	for _, name := range fixtureNames(t, "*.mp[23]") {
 		data, err := os.ReadFile("testdata/" + name)

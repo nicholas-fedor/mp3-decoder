@@ -63,8 +63,9 @@ func FuzzParse(f *testing.F) {
 //
 // A header of its stream follows a confirmed frame at the size the returned header gives. No frame of
 // its bitrate is smaller than a header or larger than [MaxSize]. A search that knows the returned
-// header finds the same frame. The frame size that the whole window gives a free-format stream fits
-// the window. A final one stays the same when the window grows.
+// header finds the same frame, and the stream keeps that header's bitrate there. The frame size that
+// the whole window gives the start of a free-format stream fits the window. A final bitrate stays the
+// same when the window grows, at the start of a stream and after frames of only a header.
 //
 // The seed corpus holds two frames, junk before them, a window that ends before the second header and
 // three free-format streams. One of those has the largest frames, and one has frames of only a header.
@@ -100,12 +101,25 @@ func FuzzFind(f *testing.F) {
 		assert.Zero(t, again)
 		assert.Equal(t, head, next)
 
-		half, final := head.StreamBitrate(window[at : at+(len(window)-at)/2])
+		own, final := head.StreamBitrate(window[at:])
+		assert.True(t, final)
+		assert.Equal(t, head.Bitrate, own)
 
-		head.Bitrate, _ = head.StreamBitrate(window[at:])
-		if final {
-			assert.Equal(t, half, head.Bitrate)
+		var start Header
+
+		before := head
+		before.Bitrate = head.freeBitrate(HeaderSize)
+
+		for _, known := range []Header{start, before} {
+			whole, _ := known.StreamBitrate(window[at:])
+
+			half, final := known.StreamBitrate(window[at : at+(len(window)-at)/2])
+			if final {
+				assert.Equal(t, whole, half)
+			}
 		}
+
+		head.Bitrate, _ = start.StreamBitrate(window[at:])
 
 		assert.GreaterOrEqual(t, head.MinSize(), HeaderSize)
 		assert.Less(t, head.Size(), len(window)-at)

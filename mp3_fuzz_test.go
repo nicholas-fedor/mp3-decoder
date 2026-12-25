@@ -161,9 +161,10 @@ func FuzzJoin(f *testing.F) {
 // FuzzSeek seeks a Layer III fixture opened as a file to any samples, and checks that the samples
 // after each seek are those of a decode from the start, bit for bit.
 //
-// Each fixture is taken alone and joined to a copy of itself, which a walk indexes. The fuzzer
-// picks the fixture, then for each seek two bytes for the sample and one for the samples read after
-// it. The seed corpus seeks each fixture to its end, its start and its middle.
+// Each fixture is taken alone and joined to a copy of itself, which a walk indexes. The last stream
+// joins two free-format tracks with frames of different sizes. The fuzzer picks the stream. For each
+// seek it then picks two bytes for the sample and one for the samples read after it. The seed corpus
+// seeks each stream to its end, its start and its middle.
 func FuzzSeek(f *testing.F) {
 	type fixture struct {
 		data []byte
@@ -171,7 +172,7 @@ func FuzzSeek(f *testing.F) {
 	}
 
 	names := fixtureNames(f, "*.mp3")
-	fixtures := make([]fixture, 0, 2*len(names))
+	fixtures := make([]fixture, 0, 2*len(names)+1)
 
 	for _, name := range names {
 		data, err := os.ReadFile("testdata/" + name)
@@ -181,6 +182,10 @@ func FuzzSeek(f *testing.F) {
 			fixtures = append(fixtures, fixture{data: stream, want: readAll(f, openFile(f, stream), 1000)})
 		}
 	}
+
+	large, _ := audioFrames(f, "free.mp3")
+	tracks := slices.Concat(large, freeFormat(f, "mpeg1-mono.mp3"))
+	fixtures = append(fixtures, fixture{data: tracks, want: readAll(f, openFile(f, tracks), 1000)})
 
 	for pick := range fixtures {
 		f.Add(uint8(pick), []byte{0xff, 0xff, 10, 0, 0, 200, 0x80, 0, 30})

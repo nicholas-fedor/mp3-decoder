@@ -190,6 +190,11 @@ func (d *Decoder) Position() int64 {
 // bytes it holds, with zeros for the rest, when it holds everything before its audio data. A mono
 // stream gives each sample to both channels. The samples are not clipped.
 //
+// A free-format stream may hold tracks with frames of different sizes. To find where the size changes,
+// Read first reads the two headers after each frame. After damage, or where the size may change, it
+// reads up to about 35 KiB ahead. Whole frames that still wait for those bytes are not given when src
+// fails for good.
+//
 // After a read error, the next Read carries on from where src does, with no sample lost. The error
 // wraps [io.ErrNoProgress] when 100 reads of src in a row give neither bytes nor an error.
 //
@@ -266,7 +271,7 @@ func (d *Decoder) Seek(ctx context.Context, sample int64) error {
 	samples := int64(d.scanner.first.Samples())
 	stood, counted := d.scanner.frames, d.stats
 
-	err := d.scanner.seek(ctx, max(target/samples-int64(d.scanner.first.Preroll()), 0))
+	err := d.scanner.preroll(ctx, target/samples)
 	if d.scanner.frames != stood {
 		// The pending samples and the state belong to where the scanner stood, even if its seek failed.
 		d.layer3.Reset()

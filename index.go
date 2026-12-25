@@ -3,15 +3,22 @@
 
 package mp3
 
+// searchStart is where the search for a frame starts, and what the search needs to know there.
+type searchStart struct {
+	// offset is the stream's position just after the frame before.
+	offset int64
+	// bitrate is the bitrate of the frame before in a free-format stream, which gives its size.
+	bitrate int
+}
+
 // frameIndex holds where the search for every step-th frame of a stream starts.
 //
-// Each entry is the stream's position just after the frame before, from which the scanner finds
-// the frame as it did the first time. When the index fills, it drops every other entry and doubles
-// its step. It thus stays small for a stream of any length. Its zero value is empty, with a step of
-// one frame.
+// From each entry, the scanner finds the frame as it did the first time. When the index fills, it
+// drops every other entry and doubles its step. It thus stays small for a stream of any length. Its
+// zero value is empty, with a step of one frame.
 type frameIndex struct {
-	// offsets holds the position from which the search for frame i<<shift starts, at i.
-	offsets []int64
+	// starts holds where the search for frame i<<shift starts, at i.
+	starts []searchStart
 	// shift is the base-2 logarithm of the step.
 	shift uint
 }
@@ -24,27 +31,27 @@ const indexSize = 1024
 //
 // Parameters:
 //   - frame: the frame's number, from 0 for the first audio frame.
-//   - offset: the position in the stream where the search for it started.
-func (x *frameIndex) add(frame, offset int64) {
-	if frame != int64(len(x.offsets))<<x.shift {
+//   - start: where the search for it started.
+func (x *frameIndex) add(frame int64, start searchStart) {
+	if frame != int64(len(x.starts))<<x.shift {
 		return
 	}
 
-	if len(x.offsets) == indexSize {
+	if len(x.starts) == indexSize {
 		for at := range indexSize / 2 {
-			x.offsets[at] = x.offsets[2*at]
+			x.starts[at] = x.starts[2*at]
 		}
 
 		// The frame is the first of the doubled step after the entries kept.
-		x.offsets = x.offsets[:indexSize/2]
+		x.starts = x.starts[:indexSize/2]
 		x.shift++
 	}
 
-	if x.offsets == nil {
-		x.offsets = make([]int64, 0, indexSize)
+	if x.starts == nil {
+		x.starts = make([]searchStart, 0, indexSize)
 	}
 
-	x.offsets = append(x.offsets, offset)
+	x.starts = append(x.starts, start)
 }
 
 // before returns the last entry at or before a frame.
@@ -53,17 +60,15 @@ func (x *frameIndex) add(frame, offset int64) {
 //   - frame: the frame's number.
 //
 // Returns:
-//   - from: the number of the entry's frame.
-//   - offset: the position where the search for that frame starts.
-//   - ok: whether the index holds an entry at or before the frame.
-//
-//nolint:nonamedreturns // Same-type returns need names.
-func (x *frameIndex) before(frame int64) (from, offset int64, ok bool) {
-	if len(x.offsets) == 0 || frame < 0 {
-		return 0, 0, false
+//   - int64: the number of the entry's frame.
+//   - searchStart: where the search for that frame starts.
+//   - bool: whether the index holds an entry at or before the frame.
+func (x *frameIndex) before(frame int64) (int64, searchStart, bool) {
+	if len(x.starts) == 0 || frame < 0 {
+		return 0, searchStart{}, false
 	}
 
-	at := min(frame>>x.shift, int64(len(x.offsets)-1))
+	at := min(frame>>x.shift, int64(len(x.starts)-1))
 
-	return at << x.shift, x.offsets[at], true
+	return at << x.shift, x.starts[at], true
 }
