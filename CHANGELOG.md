@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Publish a GitHub release for each tag by @nicholas-fedor in [#112](https://github.com/nicholas-fedor/mp3-decoder/pull/112)
 - Say that a Decoder is not safe for concurrent use by @nicholas-fedor in [#104](https://github.com/nicholas-fedor/mp3-decoder/pull/104)
 - Decode each Huffman code from one load of the bitstream by @nicholas-fedor in [#100](https://github.com/nicholas-fedor/mp3-decoder/pull/100)
 - Search only bytes that can start a header by @nicholas-fedor in [#96](https://github.com/nicholas-fedor/mp3-decoder/pull/96)
