@@ -251,7 +251,11 @@ Maintainers release from an up-to-date `main` with `task tag:bump-patch`, `task 
 - `main` differs from origin's.
 - The commit already has a release tag.
 
-The Release workflow checks the tag and runs the tests. Then it asks the Go module proxy and pkg.go.dev for the new version. On every push to `main`, the Update Changelog workflow opens a pull request with the changelog that git-cliff writes from the commits.
+The Release workflow checks the tag and runs the tests. Then it asks the Go module proxy and pkg.go.dev for the new version. It also publishes a GitHub release with that version's changelog entries as its notes.
+
+A published release locks its tag, so a mistake needs a new version. To publish a release for a tag that passed its tests but has none, start the Release workflow by hand with that tag. A manual start only publishes the release.
+
+On every push to `main`, the Update Changelog workflow opens a pull request with the changelog that git-cliff writes from the commits.
 
 ## AI-Assisted Contributions
 

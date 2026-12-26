@@ -5,13 +5,22 @@ on:
   push:
     tags:
       - "v[0-9]*.[0-9]*.[0-9]*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "A tag that passed its tests but has no GitHub release, such as v0.1.0"
+        required: true
+        type: string
 
 permissions:
   contents: read # Set default read-only permissions
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ inputs.version || github.ref_name }}
   cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.version || github.ref_name }}
 
 jobs:
   validate-tag:
@@ -21,10 +30,8 @@ jobs:
       contents: read # For reading the tag
     steps:
       - name: Require a Production Tag Format
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
-          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::'$TAG' is not a vMAJOR.MINOR.PATCH production tag."
             exit 1
           fi
@@ -33,6 +40,7 @@ jobs:
   test:
     name: Run Tests
     needs: [validate-tag]
+    if: github.event_name == 'push' # A manual start is for a tag that already passed them
     uses: ./.github/workflows/test.yaml # zizmor: ignore[self-repository] actionlint rejects $/ until rhysd/actionlint#711
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
@@ -45,3 +53,46 @@ jobs:
     permissions:
       contents: read # For the called workflow's default
     uses: ./.github/workflows/update-go-docs.yaml # zizmor: ignore[self-repository] actionlint rejects $/ until rhysd/actionlint#711
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [validate-tag, test]
+    if: ${{ !failure() && !cancelled() }} # Runs when the tests are skipped, but not when they fail
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # For creating the release
+    steps:
+      - name: Harden the Runner (Step Security)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout Tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0 # git-cliff reads the commits since the previous tag
+          persist-credentials: false
+
+      - name: Generate Release Notes
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        env:
+          OUTPUT: release-notes.md
+          GITHUB_REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          config: cliff.toml
+          # Without --use-branch-tags, --latest takes the newest tag in the repository.
+          args: --use-branch-tags --latest --strip all
+
+      - name: Create Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # GitHub marks a new release as the latest by default, even one for an older version.
+        run: |
+          highest=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          latest=false
+          if [[ "$TAG" == "$highest" ]]; then
+            latest=true
+          fi
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file release-notes.md --latest="$latest"
