@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update nicholas-fedor/actionlint-action action to v1.0.21 by @renovate[bot] in [#116](https://github.com/nicholas-fedor/mp3-decoder/pull/116)
 - Update nicholas-fedor/govulncheck-action action to v1.1.4 by @renovate[bot] in [#114](https://github.com/nicholas-fedor/mp3-decoder/pull/114)
 
+### Fixed
+
+- Keep the main data of frames that fail to decode by @nicholas-fedor in [#126](https://github.com/nicholas-fedor/mp3-decoder/pull/126)
+
 ### Tests
 
 - Decode frames that no conformance stream holds by @nicholas-fedor in [#124](https://github.com/nicholas-fedor/mp3-decoder/pull/124)
