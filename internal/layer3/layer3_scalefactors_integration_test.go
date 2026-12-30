@@ -188,7 +188,7 @@ func roundTrip(t *testing.T, rng *rand.Rand, kinds [2]block, compress int, reuse
 	side.SCFSI[0] = reuse
 
 	for gr, kind := range kinds {
-		raw[gr] = randomScalefactors(rng, slens[compress])
+		raw[gr] = mp3test.RandomScalefactors(rng, slens[compress])
 		kind.raw.ScalefacCompress = uint32(compress)
 		kind.info.ScalefacCompress = compress
 		side.Granules[gr][0] = kind.info
@@ -266,23 +266,6 @@ func assertScalefactors(
 	}
 }
 
-// randomScalefactors returns random scalefactors within the widths of slen1 and slen2.
-func randomScalefactors(rng *rand.Rand, slen [2]int) mp3test.Scalefactors {
-	var factors mp3test.Scalefactors
-
-	for band := range factors.Long {
-		factors.Long[band] = rng.Uint32N(1 << slen[min(band/11, 1)])
-	}
-
-	for band := range factors.Short {
-		for window := range factors.Short[band] {
-			factors.Short[band][window] = rng.Uint32N(1 << slen[min(band/6, 1)])
-		}
-	}
-
-	return factors
-}
-
 // part2Bits returns the published number of bits a granule's MPEG-1 scalefactors take.
 func part2Bits(info layer3.GranuleInfo, scfsi [4]bool, gr int) int {
 	slen := slens[info.ScalefacCompress]
@@ -339,13 +322,13 @@ func TestReadLSFRoundTrip(t *testing.T) {
 
 				var (
 					w       mp3test.BitWriter
-					written mp3test.Scalefactors
 					side    layer3.SideInfo
 					stream  bits.Reader
 					factors layer3.Scalefactors
 				)
 
-				fill(rng, &written)
+				// The writer cuts each scalefactor to its width.
+				written := mp3test.RandomScalefactors(rng, [2]int{5, 5})
 				tc.write(&w, &granule, &written)
 
 				side.Granules[0][tc.ch] = kind.info
@@ -358,19 +341,6 @@ func TestReadLSFRoundTrip(t *testing.T) {
 				require.Equal(t, w.Len(), stream.Pos(), name)
 				checkLSF(t, &factors, &written, kind.info, name)
 			}
-		}
-	}
-}
-
-// fill gives every scalefactor a random value of 5 bits, which the writer cuts to its width.
-func fill(rng *rand.Rand, factors *mp3test.Scalefactors) {
-	for band := range factors.Long {
-		factors.Long[band] = rng.Uint32N(32)
-	}
-
-	for band := range factors.Short {
-		for window := range factors.Short[band] {
-			factors.Short[band][window] = rng.Uint32N(32)
 		}
 	}
 }

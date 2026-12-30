@@ -52,7 +52,7 @@ func TestStereoIntensityFrame(t *testing.T) {
 		ScalefacCompress: 15,
 	}
 
-	positions := randomScalefactors(rng, slens[15])
+	positions := mp3test.RandomScalefactors(rng, slens[15])
 	writers[1].MPEG1Scalefactors(&mp3test.Granule{ScalefacCompress: 15}, [4]bool{}, &positions)
 
 	signs := make([]int, 36)

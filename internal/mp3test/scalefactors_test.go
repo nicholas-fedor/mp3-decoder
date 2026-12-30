@@ -4,6 +4,7 @@
 package mp3test
 
 import (
+	"math/rand/v2"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -171,4 +172,43 @@ func TestLSFScalefactorsCut(t *testing.T) {
 	assert.Equal(t, [3]uint32{15, 15, 15}, factors.Short[5])
 	assert.Equal(t, [3]uint32{7, 7, 7}, factors.Short[8])
 	assert.Equal(t, [3]uint32{7, 7, 7}, factors.Short[11])
+}
+
+// TestRandomScalefactors checks that random scalefactors take every bit of their band's width and no
+// more. The second width starts at long band 11 and short band 6.
+func TestRandomScalefactors(t *testing.T) {
+	t.Parallel()
+
+	// tests holds the two widths, and the bits that the bands of each width take together.
+	tests := []struct {
+		name   string
+		widths [2]int
+		want   [2]uint32
+	}{
+		{"first width alone", [2]int{4, 0}, [2]uint32{0b1111, 0}},
+		{"second width alone", [2]int{0, 4}, [2]uint32{0, 0b1111}},
+		{"two widths", [2]int{3, 2}, [2]uint32{0b111, 0b11}},
+		{"no widths", [2]int{0, 0}, [2]uint32{0, 0}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			factors := RandomScalefactors(rand.New(rand.NewPCG(1, 2)), tt.widths)
+
+			var long, short [2]uint32
+
+			for band, factor := range factors.Long {
+				long[band/11] |= factor
+			}
+
+			for band, windows := range factors.Short {
+				short[band/6] |= windows[0] | windows[1] | windows[2]
+			}
+
+			assert.Equal(t, tt.want, long, "long bands")
+			assert.Equal(t, tt.want, short, "short bands")
+		})
+	}
 }
