@@ -70,38 +70,56 @@ func evenlySpaced(streams []int, at, step, stream int) bool {
 	return false
 }
 
-// TestHeaderLinks checks that the links from a header lead to every later header of its stream, and
-// to no other, up to the limit.
+// TestHeaderLinks checks that the links from a header lead to every later header of its stream up to
+// the end of the largest frame, and to no other.
 //
-// The headers of each stream lie 1000 bytes apart, so the last ones take places that earlier ones held.
+// Each window is several times as long as the links reach, so later headers take the places of
+// earlier ones.
 func TestHeaderLinks(t *testing.T) {
 	t.Parallel()
 
-	const spacing = 1000
-
-	var links headerLinks
-
 	other := mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer3, Rate: 1}
-	links.window = slices.Repeat(slices.Concat(freeHead.Frame(spacing/2), other.Frame(spacing/2)), 10)
 
-	for from := 0; from < len(links.window); from += spacing {
-		head, ok := Parse(links.window[from:])
-		require.True(t, ok)
+	// tests holds the bytes from one header of a stream to the next. A header of another stream lies
+	// halfway between them.
+	tests := []struct {
+		name    string
+		spacing int
+	}{
+		{"headers side by side", 2 * HeaderSize},
+		{"a few headers in reach", 1000},
+		{"one header in reach", MaxSize},
+	}
 
-		links.start(from, head)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-		got, want := []int{}, []int{}
-		limit := min(from+3*spacing+HeaderSize, len(links.window))
+			var links headerLinks
 
-		for at, ok := links.after(from, limit); ok; at, ok = links.after(at, limit) {
-			got = append(got, at)
-		}
+			pair := slices.Concat(freeHead.Frame(tt.spacing/2), other.Frame(tt.spacing/2))
+			links.window = slices.Repeat(pair, 4*MaxSize/tt.spacing)
 
-		for at := from + spacing; at+HeaderSize <= limit; at += spacing {
-			want = append(want, at)
-		}
+			for from := 0; from < len(links.window); from += tt.spacing {
+				head, ok := Parse(links.window[from:])
+				require.True(t, ok)
 
-		assert.Equal(t, want, got, "from %d", from)
+				links.start(from, head)
+
+				got, want := []int{}, []int{}
+				limit := min(from+MaxSize+HeaderSize, len(links.window))
+
+				for at, ok := links.after(from, limit); ok; at, ok = links.after(at, limit) {
+					got = append(got, at)
+				}
+
+				for at := from + tt.spacing; at+HeaderSize <= limit; at += tt.spacing {
+					want = append(want, at)
+				}
+
+				require.Equal(t, want, got, "from %d", from)
+			}
+		})
 	}
 }
 
@@ -110,31 +128,49 @@ func TestHeaderLinks(t *testing.T) {
 func TestHeaderLinksReach(t *testing.T) {
 	t.Parallel()
 
-	for from := range headerGap {
-		for distance := MaxSize - 2*headerGap; distance <= linkReach+2*headerGap; distance++ {
-			var links headerLinks
+	// tests holds the least and the most bytes between two headers, and whether the later one is found.
+	tests := []struct {
+		name  string
+		least int
+		most  int
+		found bool
+	}{
+		{"within the largest frame", MaxSize - 2*headerGap, MaxSize, true},
+		{"past the largest frame", MaxSize + 1, linkReach - 1, false},
+		{"past the reach", linkReach, linkReach + 2*headerGap, false},
+	}
 
-			links.window = make([]byte, from+2*distance+HeaderSize)
-			copy(links.window[from:], freeHead.Bytes())
-			copy(links.window[from+distance:], freeHead.Bytes())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-			head, ok := Parse(links.window[from:])
-			require.True(t, ok)
+			for from := range headerGap {
+				for distance := tt.least; distance <= tt.most; distance++ {
+					var links headerLinks
 
-			links.start(from, head)
+					links.window = make([]byte, from+2*distance+HeaderSize)
+					copy(links.window[from:], freeHead.Bytes())
+					copy(links.window[from+distance:], freeHead.Bytes())
 
-			at, ok := links.after(from, from+MaxSize+HeaderSize)
-			assert.Equal(t, distance <= MaxSize, ok, "from %d at distance %d", from, distance)
+					head, ok := Parse(links.window[from:])
+					require.True(t, ok)
 
-			if ok {
-				assert.Equal(t, from+distance, at)
+					links.start(from, head)
+
+					at, ok := links.after(from, from+MaxSize+HeaderSize)
+					assert.Equal(t, tt.found, ok, "from %d at distance %d", from, distance)
+
+					if ok {
+						assert.Equal(t, from+distance, at)
+					}
+
+					links.start(from+distance, head)
+
+					_, ok = links.after(from+distance, len(links.window))
+					assert.False(t, ok, "from %d at distance %d", from, distance)
+				}
 			}
-
-			links.start(from+distance, head)
-
-			_, ok = links.after(from+distance, len(links.window))
-			assert.False(t, ok, "from %d at distance %d", from, distance)
-		}
+		})
 	}
 }
 

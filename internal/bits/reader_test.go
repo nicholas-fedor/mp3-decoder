@@ -11,6 +11,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// positionRange is a named range of positions in bits.
+type positionRange struct {
+	// name says what the range covers.
+	name string
+	// from is the first position.
+	from int
+	// to is the position after the last one.
+	to int
+}
+
+// positionRanges splits the positions in size bytes, and in a byte past them, by how many bytes are
+// left to load.
+func positionRanges(size int) []positionRange {
+	return []positionRange{
+		{"eight bytes or more left", 0, (size - 7) * 8},
+		{"one to seven bytes left", (size - 7) * 8, size * 8},
+		{"no bytes left", size * 8, (size + 1) * 8},
+	}
+}
+
 // model reads n bits from data at pos one at a time, with zeros outside data.
 func model(data []byte, pos, n int) uint32 {
 	var value uint32
@@ -45,15 +65,21 @@ func TestReaderMatchesModel(t *testing.T) {
 
 	data := noise(24)
 
-	var r Reader
+	for _, tt := range positionRanges(len(data)) {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	for pos := range len(data)*8 + 8 {
-		for n := 0; n <= MaxRead; n++ {
-			r.Reset(data, pos)
+			var r Reader
 
-			require.Equal(t, model(data, pos, n), r.Read(n), "read %d at %d", n, pos)
-			require.Equal(t, pos+n, r.Pos())
-		}
+			for pos := tt.from; pos < tt.to; pos++ {
+				for n := range MaxRead + 1 {
+					r.Reset(data, pos)
+
+					require.Equal(t, model(data, pos, n), r.Read(n), "read %d at %d", n, pos)
+					require.Equal(t, pos+n, r.Pos())
+				}
+			}
+		})
 	}
 }
 
@@ -78,11 +104,26 @@ func TestReaderSequence(t *testing.T) {
 func TestReaderOutside(t *testing.T) {
 	t.Parallel()
 
-	var r Reader
+	// tests holds bytes and a position outside them.
+	tests := []struct {
+		name string
+		data []byte
+		pos  int
+	}{
+		{"before the bytes", []byte{0xff}, -16},
+		{"past the bytes", []byte{0xff}, 8},
+		{"no bytes", nil, 0},
+	}
 
-	r.Reset([]byte{0xff}, -16)
-	assert.Zero(t, r.Window())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	r.Reset(nil, 0)
-	assert.Zero(t, r.Read(MaxRead))
+			var r Reader
+
+			r.Reset(tt.data, tt.pos)
+			assert.Zero(t, r.Window())
+			assert.Zero(t, r.Read(MaxRead))
+		})
+	}
 }
