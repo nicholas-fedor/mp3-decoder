@@ -76,22 +76,20 @@ tasks:
               printf "coverage %.1f%% meets the %s%% gate\n", $3, min }'
 
   test:fma:
-    desc: "Rerun the tests where products fuse into multiply-adds, at GOAMD64=v3 and on arm64 where qemu-aarch64 is installed"
+    desc: "Rerun the tests where products fuse into multiply-adds, at GOAMD64=v3 and on arm64 under qemu-aarch64"
     # Go may fuse a product with a sum, which changes the decoded bits unless every product is
     # converted. amd64 fuses only at GOAMD64=v3, and only when both operands sit in registers.
     # arm64 fuses every such pair, so its run is the stronger check.
     platforms: [linux/amd64]
+    preconditions:
+      - sh: command -v qemu-aarch64
+        msg: "qemu-aarch64 is required to test on arm64. Install QEMU's user-mode emulation"
     env:
       MP3_DECODER_CONFORMANCE: "{{.CONFORMANCE}}"
     cmds:
       - task: conformance
       - GOAMD64=v3 go test -count=1 ./...
-      - |
-        if command -v qemu-aarch64 >/dev/null; then
-          GOARCH=arm64 CGO_ENABLED=0 go test -exec qemu-aarch64 -count=1 ./...
-        else
-          echo "test:fma: qemu-aarch64 is not installed, so the decoder is not tested on arm64"
-        fi
+      - GOARCH=arm64 CGO_ENABLED=0 go test -exec qemu-aarch64 -count=1 ./...
 
   lint:
     desc: "Check go.mod is tidy, then run golangci-lint and betteralign"

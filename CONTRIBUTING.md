@@ -37,7 +37,7 @@ Thank you for helping with the decoder. This guide explains how to work on it an
 | [golangci-lint](https://golangci-lint.run) v2 | `task fmt` and `task lint` |
 | [betteralign](https://github.com/dkorunic/betteralign) | Aligning struct fields in `task fmt` and `task lint` |
 | [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) | `task vuln` |
-| qemu-aarch64, optional | Running `task test:fma` on arm64 |
+| qemu-aarch64, on linux/amd64 | The arm64 tests in `task test:fma` |
 | ffmpeg, lame, twolame and mpg123, optional | Regenerating the fixtures |
 
 ```sh
@@ -56,7 +56,7 @@ Every change must pass `task check`. It runs these tasks in order:
 2. `vet` runs go vet for the host, then for linux/arm64, darwin/arm64 and windows/amd64.
 3. `modernize` fails when `go fix` suggests a change. `FIX=true task modernize` applies them.
 4. `test` fills the conformance cache, then runs every test with the race detector and fails below 80% coverage.
-5. `test:fma` reruns the tests at `GOAMD64=v3`, and on arm64 under qemu-aarch64 where it is installed.
+5. `test:fma` reruns the tests at `GOAMD64=v3`, and on arm64 under qemu-aarch64. It runs only on linux/amd64.
 6. `lint` checks that `go.mod` is tidy, then runs golangci-lint and betteralign. It must report 0 issues.
 7. `vuln` reports known vulnerabilities with govulncheck.
 
