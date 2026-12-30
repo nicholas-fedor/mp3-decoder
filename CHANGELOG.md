@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Look for each free-format header once by @nicholas-fedor in [#130](https://github.com/nicholas-fedor/mp3-decoder/pull/130)
+
 ### Chores
 
 - Update zizmorcore/zizmor-action action to v0.10.0 by @renovate[bot] in [#122](https://github.com/nicholas-fedor/mp3-decoder/pull/122)
