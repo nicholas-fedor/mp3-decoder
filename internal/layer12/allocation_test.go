@@ -129,14 +129,27 @@ func TestAllocationFor(t *testing.T) {
 		}
 	}
 
-	lower := frame.Header{
-		SampleRate: 24000,
-		Bitrate:    160000,
-		Version:    frame.MPEG2,
-		Layer:      frame.Layer2,
-		Mode:       frame.Stereo,
+	// lowerRates holds a header of each version below MPEG-1, and one at the lowest sampling
+	// frequency and bitrate.
+	lowerRates := map[string]frame.Header{
+		"MPEG-2 at 24 kHz in stereo": {
+			SampleRate: 24000, Bitrate: 160000, Version: frame.MPEG2, Layer: frame.Layer2, Mode: frame.Stereo,
+		},
+		"MPEG-2.5 at 12 kHz in stereo": {
+			SampleRate: 12000, Bitrate: 160000, Version: frame.MPEG25, Layer: frame.Layer2, Mode: frame.Stereo,
+		},
+		"MPEG-2.5 at 8 kHz in mono": {
+			SampleRate: 8000, Bitrate: 8000, Version: frame.MPEG25, Layer: frame.Layer2, Mode: frame.Mono,
+		},
 	}
-	assert.Equal(t, lowerRateAllocation, allocationFor(lower))
+
+	for name, head := range lowerRates {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, lowerRateAllocation, allocationFor(head))
+		})
+	}
 }
 
 // subbandsOf returns the number of subbands an allocation table holds.

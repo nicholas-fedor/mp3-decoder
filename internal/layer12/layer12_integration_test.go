@@ -21,8 +21,8 @@ import (
 // samples is the number of samples a Layer I frame holds for each channel.
 const samples = mp3test.Layer1Sets * mp3test.Subbands
 
-// TestDecode checks frames of every mode, of MPEG-1 and MPEG-2, with and without a CRC, against
-// the requantization formula and the synthesis filterbank, sample by sample.
+// TestDecode checks frames of every mode and version, with and without a CRC, against the
+// requantization formula and the synthesis filterbank, sample by sample.
 //
 // Each test decodes three frames in turn, so the filterbanks carry each frame into the next. A
 // mono frame gives each sample to both channels.
@@ -56,6 +56,12 @@ func TestDecode(t *testing.T) {
 		{
 			"MPEG-2 with a CRC",
 			mp3test.Header{Version: mp3test.MPEG2, Layer: mp3test.Layer1, Mode: mp3test.JointStereo, Protected: true},
+		},
+		{
+			"MPEG-2.5 at 8 kHz in mono with a CRC",
+			mp3test.Header{
+				Version: mp3test.MPEG25, Layer: mp3test.Layer1, Rate: 2, Mode: mp3test.Mono, Protected: true,
+			},
 		},
 		{
 			"mono with a CRC",
