@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- Update zizmorcore/zizmor-action action to v0.10.0 by @renovate[bot] in [#122](https://github.com/nicholas-fedor/mp3-decoder/pull/122)
 - Update peter-evans/create-pull-request action to v8.1.5 by @renovate[bot] in [#118](https://github.com/nicholas-fedor/mp3-decoder/pull/118)
 - Update nicholas-fedor/actionlint-action action to v1.0.21 by @renovate[bot] in [#116](https://github.com/nicholas-fedor/mp3-decoder/pull/116)
 - Update nicholas-fedor/govulncheck-action action to v1.1.4 by @renovate[bot] in [#114](https://github.com/nicholas-fedor/mp3-decoder/pull/114)
