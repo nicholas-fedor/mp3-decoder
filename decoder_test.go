@@ -344,10 +344,8 @@ func TestSeekErrors(t *testing.T) {
 func TestReadEnds(t *testing.T) {
 	t.Parallel()
 
-	broken := frames(stereoHead, 1)
-	mp3test.Place(broken, frame.HeaderSize, stereoHead.SideInfo(&mp3test.SideInfo{
-		Granules: [2][2]mp3test.Granule{{{WindowSwitching: true, BlockType: 0}}},
-	}))
+	undecodable := mp3test.UndecodableSideInfo()
+	broken := mp3test.Place(frames(stereoHead, 1), frame.HeaderSize, stereoHead.SideInfo(&undecodable))
 
 	// tests holds streams and the samples per channel each gives before its end.
 	tests := []struct {

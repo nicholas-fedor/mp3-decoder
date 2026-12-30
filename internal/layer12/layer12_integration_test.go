@@ -127,7 +127,7 @@ func TestDecodeCRC(t *testing.T) {
 }
 
 // TestDecodeForbiddenAllocation checks that a frame with the forbidden allocation in any subband
-// fails and leaves the samples as they were, while its CRC is still checked.
+// fails and gives silence, while its CRC is still checked.
 func TestDecodeForbiddenAllocation(t *testing.T) {
 	t.Parallel()
 
@@ -141,15 +141,14 @@ func TestDecodeForbiddenAllocation(t *testing.T) {
 			&fields,
 		)
 
-		pcm := make([][2]float64, frame.MaxSamples)
-		pcm[7] = [2]float64{0.5, -0.5}
+		pcm := slices.Repeat([][2]float64{{0.5, -0.5}}, head.Samples())
 
 		var decoder layer12.Decoder
 
 		intact, err := decoder.Decode(pcm, head, data)
 		require.ErrorIs(t, err, layer12.ErrAllocation, "subband %d", sb)
 		assert.True(t, intact, "subband %d", sb)
-		assert.Equal(t, [2]float64{0.5, -0.5}, pcm[7], "subband %d", sb)
+		assert.Equal(t, make([][2]float64, head.Samples()), pcm, "subband %d", sb)
 	}
 }
 

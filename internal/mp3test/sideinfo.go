@@ -211,3 +211,17 @@ func (w *BitWriter) granule(granule *Granule, lay sideLayout) {
 	w.Write(bit[granule.ScalefacScale], 1)
 	w.Write(granule.Count1TableSelect, 1)
 }
+
+// UndecodableSideInfo returns side information that no decoder accepts.
+//
+// Its first granule sets the window switching flag with block type 0, which no encoder writes.
+//
+// Returns:
+//   - SideInfo: the side information.
+func UndecodableSideInfo() SideInfo {
+	var side SideInfo
+
+	side.Granules[0][0].WindowSwitching = true
+
+	return side
+}

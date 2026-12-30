@@ -21,8 +21,8 @@ import (
 // The underflows after junk or a join are the frames whose main data begins before it, as their
 // side information gives. Every frame of the fixture that LAME encoded with CRCs passes its CRC. A
 // frame whose CRC is damaged decodes all the same, so the samples do not change. The CRC of a
-// Layer I frame covers its allocations, so the forbidden allocation fails the CRC too, and the
-// frame gives silence.
+// Layer I frame covers its allocations, so the forbidden allocation fails the CRC too. The stream
+// then decodes as if that frame held no samples.
 func TestStats(t *testing.T) {
 	t.Parallel()
 
@@ -43,9 +43,10 @@ func TestStats(t *testing.T) {
 	layer1Damaged := slices.Clone(layer1)
 	layer1Damaged[5*layer1Size+frame.HeaderSize] ^= 0xff
 
-	// An allocation of 15 in the first subband of the left channel, which no encoder writes.
 	layer1Forbidden := slices.Clone(layer1)
-	layer1Forbidden[3*layer1Size+frame.HeaderSize+2] |= 0xf0
+	forbidAllocation(layer1Forbidden, 3*layer1Size)
+
+	layer1Silent := mp3test.Place(slices.Clone(layer1), 3*layer1Size, layer1Head.Frame(layer1Size))
 
 	joint, jointStarts := audioFrames(t, "mpeg1-joint.mp3")
 	junk := insert(joint, jointStarts[6], []byte("junk!"))
@@ -53,28 +54,33 @@ func TestStats(t *testing.T) {
 	free, freeStarts := audioFrames(t, "layer2-free.mp2")
 	freeJunk := insert(free, freeStarts[len(freeStarts)-2], []byte("junk!"))
 
-	// tests holds streams and what the decoder counts in each.
+	// tests holds streams, what the decoder counts in each, and the stream whose samples a damaged one
+	// must give.
 	tests := []struct {
 		name string
 		data []byte
+		like []byte
 		want mp3.Stats
 	}{
-		{"clean", protected, mp3.Stats{Frames: frames}},
-		{"a damaged CRC", damaged, mp3.Stats{Frames: frames, CRCMismatches: 1}},
-		{"junk", junk, mp3.Stats{
+		{"clean", protected, nil, mp3.Stats{Frames: frames}},
+		{"a damaged CRC", damaged, protected, mp3.Stats{Frames: frames, CRCMismatches: 1}},
+		{"junk", junk, nil, mp3.Stats{
 			Frames: int64(len(jointStarts)), Resyncs: 1, Underflows: int64(silentFrames(t, joint, jointStarts[6:])),
 		}},
-		{"junk before the last two free-format frames", freeJunk, mp3.Stats{
+		{"junk before the last two free-format frames", freeJunk, nil, mp3.Stats{
 			Frames: int64(len(freeStarts)), Resyncs: 1,
 		}},
-		{"joined midway", joint[jointStarts[3]:], mp3.Stats{
+		{"joined midway", joint[jointStarts[3]:], nil, mp3.Stats{
 			Frames: int64(len(jointStarts) - 3), Underflows: int64(silentFrames(t, joint, jointStarts[3:])),
 		}},
-		{"a clean Layer II stream with CRCs", layer2, mp3.Stats{Frames: int64(len(layer2Starts))}},
-		{"a damaged Layer II CRC", layer2Damaged, mp3.Stats{Frames: int64(len(layer2Starts)), CRCMismatches: 1}},
-		{"a clean Layer I stream", layer1, mp3.Stats{Frames: 10}},
-		{"a damaged Layer I CRC", layer1Damaged, mp3.Stats{Frames: 10, CRCMismatches: 1}},
-		{"a forbidden Layer I allocation", layer1Forbidden, mp3.Stats{Frames: 10, CRCMismatches: 1, Undecodable: 1}},
+		{"a clean Layer II stream with CRCs", layer2, nil, mp3.Stats{Frames: int64(len(layer2Starts))}},
+		{"a damaged Layer II CRC", layer2Damaged, layer2, mp3.Stats{Frames: int64(len(layer2Starts)), CRCMismatches: 1}},
+		{"a clean Layer I stream", layer1, nil, mp3.Stats{Frames: 10}},
+		{"a damaged Layer I CRC", layer1Damaged, layer1, mp3.Stats{Frames: 10, CRCMismatches: 1}},
+		{
+			"a forbidden Layer I allocation", layer1Forbidden, layer1Silent,
+			mp3.Stats{Frames: 10, CRCMismatches: 1, Undecodable: 1},
+		},
 	}
 
 	for _, tt := range tests {
@@ -87,16 +93,8 @@ func TestStats(t *testing.T) {
 			samples := readAll(t, decoder, 1000)
 			assert.Equal(t, tt.want, decoder.Stats())
 
-			switch tt.name {
-			case "a damaged CRC":
-				assert.True(t, slices.Equal(decodeBytes(t, protected), samples), "the samples change")
-			case "a damaged Layer II CRC":
-				assert.True(t, slices.Equal(decodeBytes(t, layer2), samples), "the samples change")
-			case "a damaged Layer I CRC":
-				assert.True(t, slices.Equal(decodeBytes(t, layer1), samples), "the samples change")
-			case "a forbidden Layer I allocation":
-				assert.Equal(t, make([][2]float64, 384), samples[3*384:4*384], "the frame is not silent")
-			default:
+			if tt.like != nil {
+				assert.True(t, slices.Equal(decodeBytes(t, tt.like), samples), "the samples differ")
 			}
 		})
 	}

@@ -18,6 +18,7 @@ import (
 
 	"github.com/nicholas-fedor/mp3-decoder"
 	"github.com/nicholas-fedor/mp3-decoder/frame"
+	"github.com/nicholas-fedor/mp3-decoder/internal/mp3test"
 )
 
 // interruptedFile is a file whose reads are interrupted from a position on.
@@ -118,6 +119,54 @@ func TestSeek(t *testing.T) {
 				require.ErrorIs(t, err, io.EOF)
 			})
 		}
+	}
+}
+
+// TestSeekUndecodable checks that the samples after a seek are those of a decode from the start, bit
+// for bit, when a frame decoded before the target fails to decode.
+//
+// The seeks go to the start of every frame, so the frame that fails lies at every distance before a
+// target.
+func TestSeekUndecodable(t *testing.T) {
+	t.Parallel()
+
+	joint, starts := audioFrames(t, "mpeg1-joint.mp3")
+
+	head := mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer3}
+	undecodable := mp3test.UndecodableSideInfo()
+
+	mp3test.Place(joint, starts[6]+frame.HeaderSize, head.SideInfo(&undecodable))
+
+	layer1 := layer1Stream(t, 12)
+	forbidAllocation(layer1, len(layer1)/2)
+
+	// tests holds streams in which one frame fails to decode.
+	tests := []struct {
+		name string
+		data []byte
+	}{
+		{"a block type in Layer III", joint},
+		{"an allocation in Layer I", layer1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			whole := openFile(t, tt.data)
+			want := readAll(t, whole, 1000)
+			require.Equal(t, int64(1), whole.Stats().Undecodable)
+
+			_, head, _ := frame.Find(tt.data, nil)
+			decoder := openFile(t, tt.data)
+			buffer := make([][2]float64, head.Samples())
+
+			for target := 0; target < len(want); target += head.Samples() {
+				require.NoError(t, decoder.Seek(t.Context(), int64(target)))
+				require.Len(t, buffer, readFull(t, decoder, buffer))
+				assert.True(t, slices.Equal(want[target:target+len(buffer)], buffer), "after a seek to sample %d", target)
+			}
+		})
 	}
 }
 

@@ -67,7 +67,8 @@ The decoder takes each part from the best source for it. Any source may be studi
 | `mp3`: the length from a tag frame whose byte count matches the audio, otherwise from a walk over the frames | FFmpeg, libavformat/mp3dec.c (mp3_parse_vbr_tags), which keeps the frame count unless the file exceeds the byte count by more than a sixteenth |
 | `mp3`: end tags that claim more than the file ignored | FFmpeg, libavformat/apetag.c (ff_ape_parse_tag), for an APEv2 tag |
 | `mp3`: gapless playback, leaving out the encoder delay, the padding and the 529-sample decoder delay | FFmpeg, libavformat/mp3dec.c (mp3_parse_vbr_tags). mpg123, src/libmpg123/frame.c (INT123_frame_gapless_init) and src/libmpg123/frame.h (lastframe). LAME technical FAQ |
-| `mp3`: a frame that fails to decode giving silence | mpg123, src/libmpg123/libmpg123.c (decode_the_frame) |
+| `layer3`, `layer12`: a frame that fails to decode keeping its place, as silence | mpg123, src/libmpg123/libmpg123.c (decode_the_frame) |
+| `layer3`: the main data of a frame that fails to decode kept in the bit reservoir | FFmpeg, libavcodec/mpegaudiodec_template.c (mp_decode_frame). mpg123, src/libmpg123/layer3.c (III_get_side_info) |
 | `mp3`: the frame index, its step doubling as it fills | mpg123, src/libmpg123/index.c (fi_shrink and INT123_fi_add) |
 | `frame`, `mp3`: the frames decoded before a seek's target, from the reservoir's reach and the granules the filterbanks carry | The reservoir and filterbank state of this decoder. mpg123, src/libmpg123/frame.c (ignoreframe) decodes a fixed number of frames instead |
 | `mp3`: a frame whose CRC does not match decoded all the same | FFmpeg, libavcodec/mpegaudiodec_template.c (handle_crc). mpg123, src/libmpg123/parse.c, which skips the CRC |

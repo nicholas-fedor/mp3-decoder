@@ -43,10 +43,11 @@ const granulePCM = hybrid.Samples * synth.Subbands
 // The frame's main data may begin in the main data of the frames before it. A frame whose main
 // data begins before the bytes the decoder holds, as after joining a stream midway, gives silence
 // in both granules, but its main data still enters the bit reservoir and the filterbanks still
-// run, so the frames after it carry on smoothly. A frame with another number of channels than the
-// frame before it starts both channels' filterbanks afresh, as a new stream would, while the bit
-// reservoir carries on. A mono frame gives each sample to both channels. The samples are not
-// clipped. A frame whose CRC does not match its side information is decoded all the same.
+// run, so the frames after it carry on smoothly. A frame that fails to decode gives silence in the
+// same way. A frame with another number of channels than the frame before it starts both channels'
+// filterbanks afresh, as a new stream would, while the bit reservoir carries on. A mono frame gives
+// each sample to both channels. The samples are not clipped. A frame whose CRC does not match its
+// side information is decoded all the same.
 //
 // Parameters:
 //   - dst: the PCM samples as left and right pairs, at least as many as the frame holds.
@@ -55,17 +56,14 @@ const granulePCM = hybrid.Samples * synth.Subbands
 //
 // Returns:
 //   - intact: whether the frame's CRC matches its side information, or the frame has no CRC.
-//   - whole: whether the decoder held all of the frame's main data, without which it gives silence.
-//   - err: [ErrShortFrame] or [ErrBlockType], and then dst is left as it was.
+//   - whole: whether the frame decoded from all of its main data, without which it gives silence.
+//   - err: [ErrShortFrame] or [ErrBlockType].
 //
 //nolint:nonamedreturns // Same-type returns need names.
 func (d *Decoder) Decode(dst [][2]float64, head frame.Header, data []byte) (intact, whole bool, err error) {
 	intact = head.CheckCRC(data, bitsPerByte*head.SideInfoSize())
 
 	err = d.side.Parse(head, data)
-	if err != nil {
-		return intact, false, err
-	}
 
 	if d.synth.Follow(head.Channels()) {
 		for ch := range d.hybrid {
@@ -73,13 +71,27 @@ func (d *Decoder) Decode(dst [][2]float64, head frame.Header, data []byte) (inta
 		}
 	}
 
-	main, missing := d.reservoir.MainData(d.side.MainDataBegin, data[head.DataAt():])
-	start := 0
+	// A frame that ends before its side information does holds no main data.
+	own := data[min(head.DataAt(), len(data)):]
+	main, missing := d.reservoir.MainData(d.side.MainDataBegin, own)
 
+	whole = err == nil && missing == 0
+
+	start := 0
 	granules := head.Samples() / granulePCM
 
 	for gr := range granules {
-		start = d.granule(dst[gr*granulePCM:(gr+1)*granulePCM], main, head, gr, start, missing)
+		pcm := dst[gr*granulePCM : (gr+1)*granulePCM]
+
+		if whole {
+			start = d.decodeLines(main, head, gr, start)
+		} else {
+			clear(d.lines[:])
+		}
+
+		for ch := range head.Channels() {
+			d.synthesize(pcm, head, gr, ch)
+		}
 	}
 
 	if head.Mode == frame.Mono {
@@ -88,7 +100,7 @@ func (d *Decoder) Decode(dst [][2]float64, head frame.Header, data []byte) (inta
 		}
 	}
 
-	return intact, missing == 0, nil
+	return intact, whole, err
 }
 
 // Reset readies the decoder for a stream from its start, with an empty bit reservoir and
@@ -108,38 +120,25 @@ func (d *Decoder) Resync() {
 	d.reservoir.Reset()
 }
 
-// granule decodes one granule of every channel into its PCM samples.
+// decodeLines decodes one granule of every channel into its spectral lines, with stereo restored.
 //
 // Parameters:
-//   - dst: the granule's PCM samples.
 //   - main: the frame's main data.
 //   - head: the frame's header.
 //   - gr: the granule.
 //   - start: the position of the granule's first bit in main.
-//   - missing: how many bytes of the frame's main data the decoder lacks, which silence the
-//     granule when above 0.
 //
 // Returns:
 //   - int: the position of the next granule's first bit in main.
-func (d *Decoder) granule(dst [][2]float64, main []byte, head frame.Header, gr, start, missing int) int {
+func (d *Decoder) decodeLines(main []byte, head frame.Header, gr, start int) int {
 	for ch := range head.Channels() {
-		if missing > 0 {
-			d.lines[ch] = [granuleLines]float64{}
-		} else {
-			d.requantize(main, head, gr, ch, start)
-		}
+		d.requantize(main, head, gr, ch, start)
 
 		start += d.side.Granules[gr][ch].Part23Length
 	}
 
-	// A silenced granule reads no scalefactors, so it has no intensity positions, and its lines stay 0
-	// whatever stereo would do.
-	if head.Mode != frame.Mono && missing == 0 {
+	if head.Mode != frame.Mono {
 		Stereo(head, &d.lines[0], &d.lines[1], &d.side.Granules[gr][1], &d.factors[1])
-	}
-
-	for ch := range head.Channels() {
-		d.synthesize(dst, head, gr, ch)
 	}
 
 	return start

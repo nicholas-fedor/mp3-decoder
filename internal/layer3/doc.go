@@ -9,7 +9,7 @@
 // [Reorder] puts the lines of short blocks in frequency order. The hybrid and synthesis
 // filterbanks then turn them into PCM samples.
 //
-// A frame whose main data begins before the bytes the reservoir holds gives silence. It still
-// feeds the reservoir and the filterbanks, so the frames after it decode as they would in the
-// whole stream.
+// A frame that fails to decode gives silence, and so does one whose main data begins before the
+// bytes the reservoir holds. Such a frame still feeds the reservoir and the filterbanks, so the
+// frames after it carry on from the right state.
 package layer3

@@ -246,9 +246,8 @@ func (d *Decoder) Read(dst [][2]float64) (int, error) {
 // finds them. Reading the file fills it, and a seek past the frames indexed walks the frames in
 // between. Seeking to the number of samples [Decoder.Len] gives moves to the end.
 //
-// The frames decoded first can restore too little when one of them fails to decode, or when
-// free-format frames hold no main data. The samples Read gives can then differ from those of a
-// decode from the start.
+// The frames decoded first can restore too little when free-format frames hold no main data. The
+// samples Read gives can then differ from those of a decode from the start.
 //
 // An error from the file or the context can stop a seek partway. [Decoder.Position] then gives the
 // sample it stopped at, and Read goes on from there. The first samples Read gives can differ from
@@ -361,9 +360,6 @@ func (d *Decoder) decodeFrame(ctx context.Context) error {
 
 	switch {
 	case err != nil:
-		// The frame gives silence, so the frames after it keep their samples' numbers.
-		clear(d.pcm[:head.Samples()])
-
 		d.stats.Undecodable++
 	case !whole:
 		d.stats.Underflows++
