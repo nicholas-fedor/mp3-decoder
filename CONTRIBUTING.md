@@ -174,6 +174,10 @@ The [testdata](testdata) directory holds real streams and what other decoders ma
 
 After `testdata/generate.sh` rewrites the fixtures, record their new hashes with `go test -run '^TestGolden$' -update .`
 
+The [frame](frame/testdata) and [container](container/testdata) packages keep small fixtures of their own, each with a `generate.sh` and a `versions.txt`.
+
+Another version of a tool can write other bytes. A changed `versions.txt` in `git diff` shows that the tools differ from those that wrote the committed files.
+
 ### Conformance
 
 The internal package [conformance](internal/conformance) measures the decoder against the streams of the ISO/IEC 14496-26 conformance package. ISO's licence forbids passing the streams on, so they are never committed. `task conformance` fetches them into a cache, by default `$XDG_CACHE_HOME/mp3-decoder/conformance`, and checks them against the MD5 checksums ISO publishes.

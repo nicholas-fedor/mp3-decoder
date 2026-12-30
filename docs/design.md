@@ -695,19 +695,24 @@ A frame whose CRC does not match is decoded anyway, as FFmpeg and mpg123 decode 
 
 ### Accuracy
 
-The fixtures in this table encode 0.5 s of a 440 Hz tone with clicks. They decode against the 32-bit float output of mpg123 and FFmpeg, in the versions that [versions.txt](../testdata/versions.txt) names, with neither leaving out the encoder delay. FFmpeg's Layer II output comes from its floating-point decoder, mp2float, since its default MP2 decoder computes in fixed point. FFmpeg skips the first frame of the joint stereo Layer II fixture as junk, so it is measured from the 480th sample after it, where FFmpeg's fresh synthesis holds only its own frames:
+The fixtures in this table encode 0.5 s of a 440 Hz tone with clicks, or of pink noise. They decode against the 32-bit float output of mpg123 and FFmpeg, in the versions that [versions.txt](../testdata/versions.txt) names, with neither leaving out the encoder delay. FFmpeg's Layer II output comes from its floating-point decoder, mp2float, since its default MP2 decoder computes in fixed point. FFmpeg skips the first frame of the joint stereo Layer II fixture as junk, so it is measured from the 480th sample after it, where FFmpeg's fresh synthesis holds only its own frames:
 
 | Fixture | RMS difference from mpg123 | Largest difference from mpg123 | RMS difference from FFmpeg | Largest difference from FFmpeg |
 | --- | --- | --- | --- | --- |
-| VBR joint stereo, LAME -V 2 | 5.1e-8 | 5.1e-7 | 1.1e-7 | 1.1e-6 |
-| 64 kbit/s mono | 7.7e-8 | 7.1e-7 | 1.4e-7 | 1.1e-6 |
-| 128 kbit/s stereo with CRCs | 4.5e-8 | 3.0e-7 | 1.0e-7 | 1.1e-6 |
-| 400 kbit/s free format | 4.7e-8 | 3.2e-7 | Not decoded | Not decoded |
-| Layer II, 64 kbit/s joint stereo with CRCs | 2.2e-8 | 2.0e-7 | 1.1e-7 past its first frame | 9.9e-7 past its first frame |
-| Layer II, 96 kbit/s mono | 3.3e-8 | 5.3e-7 | 1.7e-7 | 1.5e-6 |
-| Layer II, MPEG-2 at 64 kbit/s | 2.4e-8 | 2.5e-7 | 2.2e-7 | 2.4e-6 |
+| VBR joint stereo, LAME -V 2 | 4.9e-8 | 5.7e-7 | 6.0e-8 | 4.8e-7 |
+| VBR joint stereo noise, LAME -V 2 | 3.3e-8 | 4.3e-7 | 3.1e-8 | 2.6e-7 |
+| 64 kbit/s mono | 7.3e-8 | 7.2e-7 | 8.2e-8 | 5.7e-7 |
+| 128 kbit/s stereo with CRCs | 4.6e-8 | 4.9e-7 | 5.2e-8 | 4.2e-7 |
+| MPEG-2 at 64 kbit/s and 22.05 kHz | 6.8e-8 | 5.4e-7 | 6.9e-8 | 5.5e-7 |
+| MPEG-2.5 at 16 kbit/s and 8 kHz, mono | 5.1e-8 | 3.4e-7 | 5.4e-8 | 3.5e-7 |
+| 400 kbit/s free format | 5.0e-8 | 3.0e-7 | Not decoded | Not decoded |
+| Layer II, 64 kbit/s joint stereo with CRCs | 2.2e-8 | 1.9e-7 | 6.3e-8 past its first frame | 3.5e-7 past its first frame |
+| Layer II, 96 kbit/s mono | 3.3e-8 | 4.7e-7 | 1.1e-7 | 6.5e-7 |
+| Layer II, MPEG-2 at 64 kbit/s | 2.9e-8 | 3.2e-7 | 9.0e-8 | 5.1e-7 |
 
-Full accuracy allows an RMS difference of 8.8e-6 and a largest difference of 6.1e-5, so each fixture sits about 100 times inside it. The difference from mpg123 is at the rounding of its 32-bit output. FFmpeg's float decoder computes in 32 bits, which doubles its difference.
+Full accuracy allows an RMS difference of 8.8e-6 and a largest difference of 6.1e-5, so each fixture sits at least 80 times inside it. The differences are at the rounding of 32-bit floats. FFmpeg's decoder computes in them, and both tools write their samples as them.
+
+mpg123 and FFmpeg pick their code by the processor, and each choice rounds differently. The references come from the portable code of both, so they do not depend on that choice.
 
 The ISO conformance streams are measured against their 24-bit references, as [Conformance](conformance.md) records.
 

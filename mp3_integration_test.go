@@ -30,21 +30,31 @@ import (
 //
 // Neither tool leaves samples out of the references, and without the tag frame the decoder leaves
 // out none either. Every sample must be there, and the difference must stay within full accuracy.
-// It must also stay within twice the largest RMS difference measured from each tool, so a loss of
-// precision shows long before it breaks the bound. The references are not clipped, and the tone
+// It must also stay within about twice the largest RMS difference measured from each tool, so a loss
+// of precision shows long before it breaks the bound. The references are not clipped, and the tone
 // peaks above full scale, so the samples are compared unclipped. ffmpeg refuses the free-format fixture and
 // skips the first frame of the joint stereo Layer II fixture, so only mpg123's references check
-// them.
+// them. The noise has only mpg123's too, since one reference is enough to check two channels that
+// differ.
 func TestReferences(t *testing.T) {
 	t.Parallel()
 
 	// ceilings holds the largest RMS difference allowed from each tool.
-	ceilings := map[string]float64{"mpg123": 1.6e-7, "ffmpeg": 4.5e-7}
+	ceilings := map[string]float64{"mpg123": 1.5e-7, "ffmpeg": 2.2e-7}
+	both := []string{"mpg123", "ffmpeg"}
+
 	// fixtures holds the tools whose references check each file.
 	fixtures := map[string][]string{
-		"mpeg1-joint.mp3": {"mpg123", "ffmpeg"}, "mpeg1-mono.mp3": {"mpg123", "ffmpeg"},
-		"protected.mp3": {"mpg123", "ffmpeg"}, "free.mp3": {"mpg123"}, "layer2-joint.mp2": {"mpg123"},
-		"layer2-mono.mp2": {"mpg123", "ffmpeg"}, "layer2-mpeg2.mp2": {"mpg123", "ffmpeg"},
+		"free.mp3":         {"mpg123"},
+		"layer2-joint.mp2": {"mpg123"},
+		"layer2-mono.mp2":  both,
+		"layer2-mpeg2.mp2": both,
+		"mpeg1-joint.mp3":  both,
+		"mpeg1-mono.mp3":   both,
+		"mpeg1-noise.mp3":  {"mpg123"},
+		"mpeg2.mp3":        both,
+		"mpeg25.mp3":       both,
+		"protected.mp3":    both,
 	}
 
 	for file, tools := range fixtures {
