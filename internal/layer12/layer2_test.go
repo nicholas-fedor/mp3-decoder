@@ -43,11 +43,17 @@ func TestDecodeLayer2(t *testing.T) {
 		{"30 subbands in mono", mpeg1(0, 6, mp3test.Mono, 0)},
 		{"8 subbands in joint stereo from subband 16", mpeg1(0, 4, mp3test.JointStereo, 3)},
 		{"12 subbands at 32 kHz in joint stereo from subband 4", mpeg1(2, 4, mp3test.JointStereo, 0)},
-		{"lower rates in joint stereo from subband 12", mp3test.Header{
+		{"MPEG-2 in joint stereo from subband 12", mp3test.Header{
 			Version: mp3test.MPEG2, Layer: mp3test.Layer2, Bitrate: 8, Mode: mp3test.JointStereo, Extension: 2,
 		}},
-		{"lower rates in mono with a CRC", mp3test.Header{
+		{"MPEG-2 in mono with a CRC", mp3test.Header{
 			Version: mp3test.MPEG2, Layer: mp3test.Layer2, Bitrate: 8, Mode: mp3test.Mono, Protected: true,
+		}},
+		{"MPEG-2.5 in joint stereo from subband 8", mp3test.Header{
+			Version: mp3test.MPEG25, Layer: mp3test.Layer2, Bitrate: 8, Mode: mp3test.JointStereo, Extension: 1,
+		}},
+		{"MPEG-2.5 at 8 kHz in mono with a CRC", mp3test.Header{
+			Version: mp3test.MPEG25, Layer: mp3test.Layer2, Bitrate: 8, Rate: 2, Mode: mp3test.Mono, Protected: true,
 		}},
 		{"48 kHz with a CRC", mp3test.Header{
 			Version: mp3test.MPEG1, Layer: mp3test.Layer2, Bitrate: 12, Rate: 1, Mode: mp3test.Stereo, Protected: true,

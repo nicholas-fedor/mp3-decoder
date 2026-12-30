@@ -42,7 +42,7 @@ const (
 	MPEG1 Version = iota + 1
 	// MPEG2 is MPEG-2 audio at the lower sampling frequencies.
 	MPEG2
-	// MPEG25 is the MPEG-2.5 extension of Layer III.
+	// MPEG25 is MPEG-2.5 audio, at half the sampling frequencies of MPEG-2.
 	MPEG25
 )
 
@@ -78,7 +78,7 @@ const (
 
 // MaxSize is the size in bytes of the largest frame.
 //
-// Only a free-format frame reaches it. The largest frame at a fixed bitrate holds 1729 bytes.
+// Only a free-format frame reaches it. The largest frame at a fixed bitrate holds 2881 bytes.
 const MaxSize = 3460
 
 // MaxMainDataBegin is the furthest back a Layer III frame's main data may begin, in bytes, which
