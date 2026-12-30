@@ -23,6 +23,8 @@ func BenchmarkFind(b *testing.B) {
 	two := slices.Repeat(mpeg1Head.Frame(417), 2)
 	free := mp3test.Place(freeHead.Frame(1306), HeaderSize, random[:1302])
 
+	junk := falseHeaders(64<<10, 3, freeHeads())
+
 	// tests holds windows with a confirmed frame. The false header is a free-format one, and each of
 	// the headers after it has to be ruled out as the next header of its stream.
 	tests := []struct {
@@ -33,6 +35,7 @@ func BenchmarkFind(b *testing.B) {
 		{"64 KiB of 0xff bytes", slices.Concat(bytes.Repeat([]byte{0xff}, 64<<10), two)},
 		{"free-format frame", slices.Repeat(free, 3)},
 		{"false header before others", slices.Concat(freeHead.Bytes(), bytes.Repeat(mpeg2Head.Bytes(), 900), two)},
+		{"64 KiB of false headers", slices.Concat(junk, two)},
 	}
 
 	for _, tt := range tests {

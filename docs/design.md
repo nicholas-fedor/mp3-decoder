@@ -136,6 +136,12 @@ A free-format header gives no frame size. `Find` measures it from the next two h
 
 The search for the next header starts right after the frame's own header, as in minimp3. A frame can be too small for its CRC or side information, as [Frame Decoding](#frame-decoding) describes. A search that started past them would measure such a frame at a multiple of its size.
 
+Junk can hold many free-format headers, and each one has to be measured before it is ruled out. Measuring looks at the headers in the next 3460 bytes, which the measurement of the next false header meets again. So the search links each header to the next one of its stream, and looks for each header only once. A measurement then visits only the headers of its own stream. The links have a fixed size of about 3 KiB, so no input makes them grow.
+
+The links matter for crafted input. RFC 2250 names data that is complex to decode as a denial-of-service threat, and RFC 4732 advises that no attacker should control the time a lookup takes. minimp3 repeats the search for every false header. mpg123 takes the first matching header for the next frame, and by default gives up on a resync after 1024 bytes. This decoder has no such limit, since damage never ends a stream.
+
+The worst junk found holds headers of all 27 free-format streams, one every 3 bytes. It takes about 0.3 seconds per MiB to search, where a search without the links takes over 6. The links last for one search, and every frame of a free-format stream is measured by a search of its own. A stream of 4-byte frames with such junk between them therefore still takes about 2 seconds per MiB to open. Decoding those frames takes longer than that.
+
 A frame holds at most 3460 bytes, as in mpg123. `Find` applies that limit to a stream's padded frames even when the frames it measures are not padded, since a later one may be. No frame at a fixed bitrate reaches 3460 bytes, so `frame.MaxSize` bounds every frame.
 
 `Find` measures a single frame. When a header right after it is destroyed, the headers left can lie evenly at two or three times the frame size, and the frame then measures that multiple. A stream read at that size gives only every second or third of its frames. So on opening a free-format stream, `Header.StreamBitrate` measures the first 8 frames it can. It looks for each frame after the end of the one before, so a run of false headers inside a frame is not measured. It stops at a confirmed frame of another stream, since decoding ends there too. The frames then vote on the size, and the smaller of two that tie wins. A frame counts twice for the size it measures and once for each size it is a multiple of. A multiple may also hold the padding of the frames it spans. Damage to a few frames thus does not change the result. False headers that split one frame into two or three equal parts measure a size that divides the frame size. The double count keeps that frame from outvoting the others. Like `Find`, it reports when a longer window may help, up to the 27,680 bytes that 8 of the largest frames hold. The decoder starts with the bitrate found.
@@ -745,6 +751,7 @@ Each change was measured on its own, on the tone unless its row names another in
 | The table of powers with both signs | Requantizing the noise from 500 ns to 230 ns a granule, the same bits | Yes |
 | Searching for a frame only at bytes of 0xff | 64 KiB of random bytes from 430 µs to 2.8 µs, but as many 0xff bytes from 405 µs to 498 µs | Yes |
 | Measuring a free-format frame only at bytes of 0xff | A frame of 1306 random bytes from 9.8 µs to 0.14 µs | Yes |
+| Linking each free-format header to the next one of its stream | 64 KiB of false headers from 410 ms to 19 ms, but measuring a whole free-format frame from 0.15 µs to 0.19 µs | Yes |
 | Synthesis windowing with each sample's sum in a register | Synthesis from 3.3 µs to 4.3 µs, since each addition waits on the one before | No |
 | Skipping the IMDCT of subbands whose lines are all 0 | Not built. Its gain depends on how many subbands are silent. The tone leaves about 21 of 32 silent and the noise about 8, so neither shows what music would gain | No |
 

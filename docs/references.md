@@ -28,8 +28,10 @@ ISO's licence forbids redistributing the conformance bitstreams, so they are nev
 | ID3v1 | <https://id3.org/ID3v1> | The 128-byte trailer |
 | Lyrics3 v2.00 | <https://id3.org/Lyrics3v2> | The Lyrics3 trailer |
 | APEv2 | <https://wiki.hydrogenaudio.org/index.php?title=APEv2_specification> | The APEv2 tag's header, footer and items |
+| RFC 2250 | <https://www.rfc-editor.org/rfc/rfc2250.html> | Section 4 names input that is complex to decode as a denial-of-service threat |
 | RFC 3003 | <https://www.rfc-editor.org/rfc/rfc3003.html> | The audio/mpeg media type |
 | RFC 5219 | <https://www.rfc-editor.org/rfc/rfc5219.html> | The Layer III frame as header, side information and main data |
+| RFC 4732 | <https://www.rfc-editor.org/rfc/rfc4732.html> | Section 4.4.1 advises that no attacker should control the time a lookup takes |
 
 ## Decoders and Encoders
 
