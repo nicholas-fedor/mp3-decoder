@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Tests
 
+- Check the side information of undecodable frames by @nicholas-fedor in [#128](https://github.com/nicholas-fedor/mp3-decoder/pull/128)
 - Decode frames that no conformance stream holds by @nicholas-fedor in [#124](https://github.com/nicholas-fedor/mp3-decoder/pull/124)
 - Decode MPEG-2.5 frames in Layers I and II by @nicholas-fedor in [#120](https://github.com/nicholas-fedor/mp3-decoder/pull/120)
 
