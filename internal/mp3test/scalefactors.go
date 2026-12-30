@@ -3,6 +3,8 @@
 
 package mp3test
 
+import "math/rand/v2"
+
 // Scalefactors holds the raw scalefactors of one granule of one channel.
 type Scalefactors struct {
 	// Short holds scalefac_s of each window of short bands 0 to 11, at [band][window].
@@ -29,6 +31,8 @@ type lsfRange struct {
 const (
 	// shortBlocks is the block_type of short blocks.
 	shortBlocks = 2
+	// longSecond is the first long band whose scalefactors take slen2.
+	longSecond = 11
 	// shortSecond is the first short band whose scalefactors take slen2.
 	shortSecond = 6
 	// mixedLong is the number of long bands mixed blocks write.
@@ -253,4 +257,29 @@ func (r lsfRange) widths(compress int) [4]int {
 	}
 
 	return widths
+}
+
+// RandomScalefactors returns random scalefactors within the MPEG-1 widths.
+//
+// Parameters:
+//   - random: the source of the scalefactors.
+//   - widths: slen1, the width in long bands 0 to 10 and short bands 0 to 5, and slen2, the width in
+//     the bands above them.
+//
+// Returns:
+//   - Scalefactors: the scalefactors.
+func RandomScalefactors(random *rand.Rand, widths [2]int) Scalefactors {
+	var factors Scalefactors
+
+	for band := range factors.Long {
+		factors.Long[band] = random.Uint32N(1 << widths[band/longSecond])
+	}
+
+	for band := range factors.Short {
+		for window := range factors.Short[band] {
+			factors.Short[band][window] = random.Uint32N(1 << widths[band/shortSecond])
+		}
+	}
+
+	return factors
 }
