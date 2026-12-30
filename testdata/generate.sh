@@ -10,6 +10,12 @@
 # mpg123's reference. Neither tool leaves out the encoder delay and padding,
 # and both skip the Info frame. versions.txt records the tools that wrote the files.
 #
+# mpg123 and ffmpeg pick their code by the processor, and each choice rounds differently. The script
+# pins both to their portable code, so the references do not depend on that choice.
+#
+# mpeg1-noise.mp3 has only mpg123's reference. Its channels differ, unlike those of the tone, and one
+# reference is enough to check them.
+#
 # The Layer II references come from ffmpeg's floating-point decoder, mp2float. ffmpeg skips the
 # first frame of layer2-joint.mp2 as junk, so that fixture has only mpg123's reference. The
 # free-format Layer II fixtures have no references, since mpg123 takes the wrong allocation table
@@ -28,7 +34,7 @@ trap 'rm -rf "$tmp"' EXIT
 # Writes the audio of an ffmpeg filter graph to a WAV file.
 synthesize() {
     local name=$1 graph=$2
-    ffmpeg -hide_banner -loglevel error -y -fflags +bitexact -f lavfi -i "$graph" \
+    ffmpeg -cpuflags 0 -hide_banner -loglevel error -y -fflags +bitexact -f lavfi -i "$graph" \
         -map_metadata -1 -flags:a +bitexact -c:a pcm_s16le "$tmp/${name}.wav"
 }
 
@@ -44,8 +50,8 @@ tone 44100 mono
 tone 22050 stereo
 tone 8000 mono
 
-# Pink noise, for the benchmarks. The first source goes to the middle and the second, more quietly, to
-# the side, so both channels of mid/side stereo hold values.
+# Pink noise, for the benchmarks and for two channels that differ. The first source goes to the middle
+# and the second, more quietly, to the side, so both channels of mid/side stereo hold values.
 pink="anoisesrc=color=pink:sample_rate=44100:duration=0.5:amplitude=0.5"
 synthesize noise \
     "${pink}:seed=1[mid];${pink}:seed=2[side];[mid][side]amerge=inputs=2,pan=stereo|c0=0.75*c0+0.25*c1|c1=0.75*c0-0.25*c1"
@@ -65,21 +71,33 @@ twolame --talkativity 0 --freeformat --mode j --bitrate 400 "$tmp/44100-stereo.w
 twolame --talkativity 0 --freeformat --mode j --bitrate 128 "$tmp/44100-stereo.wav" layer2-free-128.mp2
 twolame --talkativity 0 --mode j --bitrate 384 "$tmp/44100-stereo.wav" layer2-384.mp2
 
-for name in mpeg1-joint mpeg1-mono protected; do
-    mpg123 --quiet --no-gapless --encoding f32 --stdout "$name.mp3" >"$name.mpg123.f32"
-    ffmpeg -hide_banner -loglevel error -y -flags2 +skip_manual -i "$name.mp3" \
-        -f f32le -c:a pcm_f32le "$name.ffmpeg.f32"
+# Writes every sample mpg123 decodes from a fixture.
+reference_mpg123() {
+    local file=$1
+    mpg123 --cpu generic --quiet --no-gapless --encoding f32 --stdout "$file" >"${file%.*}.mpg123.f32"
+}
+
+# Writes every sample one of ffmpeg's decoders gives for a fixture.
+reference_ffmpeg() {
+    local file=$1 decoder=$2
+    ffmpeg -cpuflags 0 -hide_banner -loglevel error -y -flags2 +skip_manual -c:a "$decoder" -i "$file" \
+        -f f32le -c:a pcm_f32le "${file%.*}.ffmpeg.f32"
+}
+
+for name in free mpeg1-joint mpeg1-mono mpeg1-noise mpeg2 mpeg25 protected; do
+    reference_mpg123 "$name.mp3"
 done
 
-mpg123 --quiet --no-gapless --encoding f32 --stdout free.mp3 >free.mpg123.f32
+for name in mpeg1-joint mpeg1-mono mpeg2 mpeg25 protected; do
+    reference_ffmpeg "$name.mp3" mp3float
+done
 
 for name in layer2-joint layer2-mono layer2-mpeg2; do
-    mpg123 --quiet --no-gapless --encoding f32 --stdout "$name.mp2" >"$name.mpg123.f32"
+    reference_mpg123 "$name.mp2"
 done
 
 for name in layer2-mono layer2-mpeg2; do
-    ffmpeg -hide_banner -loglevel error -y -flags2 +skip_manual -c:a mp2float -i "$name.mp2" \
-        -f f32le -c:a pcm_f32le "$name.ffmpeg.f32"
+    reference_ffmpeg "$name.mp2" mp2float
 done
 
 {
