@@ -8,9 +8,6 @@ coverage.out
 go.work
 go.work.sum
 
-# Fuzz caches, outside testdata/fuzz
-testdata/fuzz/**/corpus/
-
 # IDE files
 .vscode/
 .idea/
