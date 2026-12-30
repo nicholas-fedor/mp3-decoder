@@ -18,18 +18,7 @@ func TestWindowMatchesModel(t *testing.T) {
 
 	data := noise(24)
 
-	// tests splits the positions by how many bytes are left to load. Each range excludes its end.
-	tests := []struct {
-		name string
-		from int
-		to   int
-	}{
-		{"eight bytes or more left", 0, 17 * 8},
-		{"one to seven bytes left", 17 * 8, 24 * 8},
-		{"no bytes left", 24 * 8, 25 * 8},
-	}
-
-	for _, tt := range tests {
+	for _, tt := range positionRanges(len(data)) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
