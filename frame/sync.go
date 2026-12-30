@@ -69,6 +69,10 @@ func Find(window []byte, accept func(Header) bool) (int, Header, bool) {
 //   - Header: the header at that offset, or the zero Header when there is none.
 //   - bool: whether the frame was confirmed.
 func (h Header) FindNext(window []byte, accept func(Header) bool) (int, Header, bool) {
+	var links headerLinks
+
+	links.window = window
+
 	at, head, ok := nextHeader(window, 0, accept)
 
 	for ; ok; at, head, ok = nextHeader(window, at+1, accept) {
@@ -76,7 +80,7 @@ func (h Header) FindNext(window []byte, accept func(Header) bool) (int, Header, 
 			head.Bitrate = h.Bitrate
 		}
 
-		found, judged := judge(window[at:], head)
+		found, judged := judge(&links, at, head)
 		if judged != rejected {
 			return at, found, judged == confirmed
 		}
@@ -114,7 +118,11 @@ func (h Header) StreamBitrate(window []byte) (int, bool) {
 		return head.vote(window)
 	}
 
-	measured, judged := measure(window, head)
+	var links headerLinks
+
+	links.window = window
+
+	measured, judged := measure(&links, 0, head)
 	if judged != confirmed || measured.Bitrate == h.Bitrate {
 		return h.Bitrate, judged != undecided
 	}
@@ -138,11 +146,15 @@ func (h Header) StreamBitrate(window []byte) (int, bool) {
 //   - []int: the sizes of the frames without padding, in bytes.
 //   - bool: whether a longer window gives the same sizes.
 func (h Header) measureFrames(window []byte, sizes []int) ([]int, bool) {
+	var links headerLinks
+
+	links.window = window
+
 	decided := true
 
 	at, head, ok := nextHeader(window, 0, nil)
 	for ok && len(sizes) < measuredFrames {
-		found, judged := judge(window[at:], head)
+		found, judged := judge(&links, at, head)
 		step := 1
 
 		switch {
@@ -198,26 +210,27 @@ func nextHeader(window []byte, from int, accept func(Header) bool) (int, Header,
 	return end, none, false
 }
 
-// judge judges the frame at the start of frame by the headers after it.
+// judge judges a frame by the headers after it.
 //
 // A free-format frame is measured when its bitrate is unknown, and when other bytes lie where its
 // bitrate puts the next header. It is not measured when the bytes end before that place.
 //
 // Parameters:
-//   - frame: the bytes from the frame's header onward.
+//   - links: the links of the window that holds the frame.
+//   - at: the frame's offset, which must not be lower than in the call before with the same links.
 //   - head: the frame's header.
 //
 // Returns:
 //   - Header: the header, with a new bitrate when measuring confirms the frame.
 //   - verdict: the verdict.
-func judge(frame []byte, head Header) (Header, verdict) {
+func judge(links *headerLinks, at int, head Header) (Header, verdict) {
 	judged := rejected
 	if head.Bitrate != 0 {
-		judged = follows(frame, head, head.Size())
+		judged = follows(links.window[at:], head, head.Size())
 	}
 
 	if judged == rejected && head.Free {
-		return measure(frame, head)
+		return measure(links, at, head)
 	}
 
 	return head, judged
@@ -232,25 +245,29 @@ func judge(frame []byte, head Header) (Header, verdict) {
 // frame does too.
 //
 // Parameters:
-//   - frame: the bytes from the frame's header onward.
+//   - links: the links of the window that holds the frame.
+//   - at: the frame's offset, which must not be lower than in the call before with the same links.
 //   - head: the frame's header.
 //
 // Returns:
 //   - Header: the header, with the bitrate the frame's size gives when it is confirmed.
 //   - verdict: the verdict.
-func measure(frame []byte, head Header) (Header, verdict) {
+func measure(links *headerLinks, at int, head Header) (Header, verdict) {
 	// The next header follows a frame of the largest spacing at the latest.
-	end := MaxSize - head.slot() + head.padding() + HeaderSize
-	window := frame[:min(len(frame), end)]
+	end := at + MaxSize - head.slot() + head.padding() + HeaderSize
+	limit := min(len(links.window), end)
 
-	at, next, ok := nextHeader(window, HeaderSize+head.padding(), head.SameStream)
-	for ; ok; at, next, ok = nextHeader(window, at+1, head.SameStream) {
-		spacing := at - head.padding()
-		if spacing%head.slot() != 0 {
+	links.start(at, head)
+
+	for later, ok := links.after(at, limit); ok; later, ok = links.after(later, limit) {
+		spacing := later - at - head.padding()
+		if spacing < HeaderSize || spacing%head.slot() != 0 {
 			continue
 		}
 
-		switch follows(frame, head, at+spacing+next.padding()) {
+		next, _ := Parse(links.window[later:])
+
+		switch follows(links.window[later:], head, spacing+next.padding()) {
 		case confirmed:
 			head.Bitrate = head.freeBitrate(spacing)
 
@@ -261,7 +278,7 @@ func measure(frame []byte, head Header) (Header, verdict) {
 		}
 	}
 
-	if len(window) < end {
+	if limit < end {
 		return head, undecided
 	}
 
