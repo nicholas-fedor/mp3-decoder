@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update nicholas-fedor/actionlint-action action to v1.0.21 by @renovate[bot] in [#116](https://github.com/nicholas-fedor/mp3-decoder/pull/116)
 - Update nicholas-fedor/govulncheck-action action to v1.1.4 by @renovate[bot] in [#114](https://github.com/nicholas-fedor/mp3-decoder/pull/114)
 
+### Tests
+
+- Decode MPEG-2.5 frames in Layers I and II by @nicholas-fedor in [#120](https://github.com/nicholas-fedor/mp3-decoder/pull/120)
+
 ## [0.3.0] - 2026-12-26
 
 ### Changed
