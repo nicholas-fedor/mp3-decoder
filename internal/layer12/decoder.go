@@ -51,7 +51,8 @@ var ErrAllocation = errors.New("layer12: forbidden bit allocation")
 // A frame whose CRC does not match the bits it covers is decoded all the same. A frame with
 // another number of channels than the frame before it starts both channels' filterbanks afresh,
 // as a new stream would. A mono frame gives each sample to both channels. The samples are not
-// clipped.
+// clipped. A frame that fails to decode gives silence, and the filterbanks still run, so the frames
+// after it carry on smoothly.
 //
 // Parameters:
 //   - dst: the PCM samples as left and right pairs, at least as many as the frame holds.
@@ -60,7 +61,7 @@ var ErrAllocation = errors.New("layer12: forbidden bit allocation")
 //
 // Returns:
 //   - bool: whether the frame's CRC matches the bits it covers, or the frame has no CRC.
-//   - error: [ErrAllocation] for a Layer I frame, and then dst is left as it was.
+//   - error: [ErrAllocation] for a Layer I frame.
 func (d *Decoder) Decode(dst [][2]float64, head frame.Header, data []byte) (bool, error) {
 	d.stream.Reset(data, bitsPerByte*head.DataAt())
 
@@ -75,7 +76,7 @@ func (d *Decoder) Decode(dst [][2]float64, head frame.Header, data []byte) (bool
 		intact, err = d.decodeLayer1(dst, head, data)
 	}
 
-	if err == nil && head.Mode == frame.Mono {
+	if head.Mode == frame.Mono {
 		for at := range head.Samples() {
 			dst[at][1] = dst[at][0]
 		}
@@ -118,15 +119,20 @@ func jointBound(head frame.Header) int {
 //
 // Returns:
 //   - bool: whether the frame's CRC matches its bit allocation, or the frame has no CRC.
-//   - error: [ErrAllocation], and then dst is left as it was.
+//   - error: [ErrAllocation], and then the frame gives silence.
 func (d *Decoder) decodeLayer1(dst [][2]float64, head frame.Header, data []byte) (bool, error) {
 	start, channels, bound := d.stream.Pos(), head.Channels(), jointBound(head)
 
 	allowed := d.readAllocation(channels, bound)
 	intact := head.CheckCRC(data, d.stream.Pos()-start)
 
+	var err error
+
 	if !allowed {
-		return intact, ErrAllocation
+		// Without quantization classes, no subband has samples.
+		clear(d.classes[:])
+
+		err = ErrAllocation
 	}
 
 	d.synth.Follow(channels)
@@ -137,7 +143,7 @@ func (d *Decoder) decodeLayer1(dst [][2]float64, head frame.Header, data []byte)
 		d.synthesize(dst[set*synth.Subbands:], 1, channels)
 	}
 
-	return intact, nil
+	return intact, err
 }
 
 // synthesize turns the sets of subband samples held into PCM samples.

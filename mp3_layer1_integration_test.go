@@ -60,6 +60,14 @@ func TestLayer2TagBytes(t *testing.T) {
 	assert.Len(t, readAll(t, decoder, 1000), len(starts)*1152)
 }
 
+// forbidAllocation gives the first subband of a Layer I frame's left channel the allocation 15, which
+// no encoder writes.
+//
+// The frame starts at byte start of the stream and holds a CRC of 2 bytes.
+func forbidAllocation(stream []byte, start int) {
+	stream[start+frame.HeaderSize+2] |= 0xf0
+}
+
 // layer1Stream builds a stream of Layer I frames of random fields, each with its CRC.
 //
 // Each allocation is at most 3, so the samples of 4 bits at most fit the frame.

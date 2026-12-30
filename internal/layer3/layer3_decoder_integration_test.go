@@ -248,42 +248,101 @@ func TestDecodeCRC(t *testing.T) {
 	assert.Equal(t, want, got)
 }
 
-// TestDecodeErrors checks that a frame the decoder refuses leaves the samples as they were.
-func TestDecodeErrors(t *testing.T) {
+// TestDecodeRejected checks that a frame that fails to decode gives the samples of a frame without
+// sound, and costs the frames after it none of their main data.
+//
+// The reference decoder gets the same main data under side information that codes no spectral
+// lines. Every frame must match it sample for sample, from the fade-out in the rejected frame on.
+func TestDecodeRejected(t *testing.T) {
 	t.Parallel()
 
-	mpeg1 := mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer3, Bitrate: 9}
-	broken := mp3test.SideInfo{Granules: [2][2]mp3test.Granule{{{WindowSwitching: true}}}}
-
-	// tests holds a header, its side information, and the error that decoding the frame gives.
+	// tests holds a file and the header fields that lay out its frames' side information.
 	tests := []struct {
-		want error
-		name string
-		head mp3test.Header
-		side mp3test.SideInfo
+		name   string
+		file   string
+		header mp3test.Header
 	}{
-		{layer3.ErrBlockType, "window switching with block type 0", mpeg1, broken},
+		{"MPEG-1 joint stereo", "mpeg1-joint.mp3", mp3test.Header{Version: mp3test.MPEG1, Mode: mp3test.JointStereo}},
+		{"MPEG-1 mono", "mpeg1-mono.mp3", mp3test.Header{Version: mp3test.MPEG1, Mode: mp3test.Mono}},
+		{"MPEG-2 joint stereo", "mpeg2.mp3", mp3test.Header{Version: mp3test.MPEG2, Mode: mp3test.JointStereo}},
 	}
 
 	for _, tt := range tests {
-		data, head := frameWith(t, tt.head, &tt.side)
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-		pcm := make([][2]float64, frame.MaxSamples)
-		pcm[7] = [2]float64{0.5, -0.5}
+			frames := encodedFrames(t, tt.file)
 
-		var decoder layer3.Decoder
+			// The frame after the rejected one reaches back to its main data. The middle of the file
+			// sounds, so there is a fade-out to compare.
+			middle := len(frames) / 2
+			rejected := middle + reachingBack(t, frames[middle:]) - 1
+			undecodable := mp3test.UndecodableSideInfo()
 
-		_, _, err := decoder.Decode(pcm, head, data)
-		require.ErrorIs(t, err, tt.want, tt.name)
-		assert.Equal(t, [2]float64{0.5, -0.5}, pcm[7], tt.name)
+			var damaged, reference layer3.Decoder
+
+			got := make([][2]float64, frame.MaxSamples)
+			want := make([][2]float64, frame.MaxSamples)
+
+			for at, data := range frames {
+				head, _ := frame.Parse(data)
+
+				if at == rejected {
+					require.Len(t, tt.header.SideInfo(&undecodable), head.SideInfoSize())
+
+					silent := mp3test.Place(slices.Clone(data), frame.HeaderSize, tt.header.SideInfo(&mp3test.SideInfo{}))
+					broken := mp3test.Place(slices.Clone(data), frame.HeaderSize, tt.header.SideInfo(&undecodable))
+
+					decode(t, &reference, want, head, silent)
+
+					_, whole, err := damaged.Decode(got, head, broken)
+					require.ErrorIs(t, err, layer3.ErrBlockType)
+					assert.False(t, whole)
+					assert.False(t, slices.Equal(make([][2]float64, frame.MaxSamples), got), "no fade-out")
+				} else {
+					decode(t, &reference, want, head, data)
+					assert.True(t, decode(t, &damaged, got, head, data), "frame %d lacks main data", at)
+				}
+
+				assert.True(t, slices.Equal(want, got), "frame %d decodes otherwise", at)
+			}
+		})
+	}
+}
+
+// TestDecodeErrors checks that a frame the decoder refuses gives silence.
+func TestDecodeErrors(t *testing.T) {
+	t.Parallel()
+
+	undecodable := mp3test.UndecodableSideInfo()
+	mpeg1 := mp3test.Header{Version: mp3test.MPEG1, Layer: mp3test.Layer3, Bitrate: 9}
+	broken, head := frameWith(t, mpeg1, &undecodable)
+	short, _ := frameWith(t, mpeg1, &mp3test.SideInfo{})
+
+	// tests holds a frame's bytes and the error that decoding them gives.
+	tests := []struct {
+		want error
+		name string
+		data []byte
+	}{
+		{layer3.ErrBlockType, "window switching with block type 0", broken},
+		{layer3.ErrShortFrame, "a frame cut in its side information", short[:20]},
 	}
 
-	data, head := frameWith(t, mpeg1, &mp3test.SideInfo{})
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	var decoder layer3.Decoder
+			var decoder layer3.Decoder
 
-	_, _, err := decoder.Decode(make([][2]float64, frame.MaxSamples), head, data[:20])
-	require.ErrorIs(t, err, layer3.ErrShortFrame)
+			pcm := slices.Repeat([][2]float64{{0.5, -0.5}}, frame.MaxSamples)
+
+			_, whole, err := decoder.Decode(pcm, head, tt.data)
+			require.ErrorIs(t, err, tt.want)
+			assert.False(t, whole)
+			assert.Equal(t, make([][2]float64, frame.MaxSamples), pcm)
+		})
+	}
 }
 
 // reachingBack returns the first frame after the first two whose main data begins in the frames
