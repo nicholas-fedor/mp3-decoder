@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Chores
+
+- Update peter-evans/create-pull-request action to v8.1.6 by @renovate[bot] in [#140](https://github.com/nicholas-fedor/mp3-decoder/pull/140)
+
+## [0.3.1] - 2026-12-30
+
 ### Changed
 
 - Look for each free-format header once by @nicholas-fedor in [#130](https://github.com/nicholas-fedor/mp3-decoder/pull/130)
@@ -187,7 +193,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Compare Releases
 
-- [unreleased](https://github.com/nicholas-fedor/mp3-decoder/compare/v0.3.0...HEAD)
+- [unreleased](https://github.com/nicholas-fedor/mp3-decoder/compare/v0.3.1...HEAD)
+- [0.3.1](https://github.com/nicholas-fedor/mp3-decoder/compare/v0.3.0...v0.3.1)
 - [0.3.0](https://github.com/nicholas-fedor/mp3-decoder/compare/v0.2.0...v0.3.0)
 - [0.2.0](https://github.com/nicholas-fedor/mp3-decoder/compare/v0.1.0...v0.2.0)
 
