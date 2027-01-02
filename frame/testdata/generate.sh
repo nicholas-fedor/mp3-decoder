@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+# Copyright (c) Nicholas Fedor 2027 <nick@nickfedor.com>
 # SPDX-License-Identifier: Apache-2.0
 #
 # Regenerates the frame fixtures in this directory.
